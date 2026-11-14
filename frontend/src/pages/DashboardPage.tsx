@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Wallet, PieChart, TrendingUp } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Wallet, PieChart, TrendingUp, Eye, EyeOff } from 'lucide-react';
 import { formatINR } from '../utils/formatters';
 
 export const DashboardPage: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState('2026-11');
+  const [showReceived, setShowReceived] = useState(false);
+  const [showNetSavings, setShowNetSavings] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -25,6 +27,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {/* Total Spent (Always visible) */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-sm font-medium">Total Spent (Outflow)</span>
@@ -38,29 +41,59 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Total Received (Inflow) with Privacy Toggle */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-sm font-medium">Total Received (Inflow)</span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">Total Received (Inflow)</span>
+              <button
+                type="button"
+                onClick={() => setShowReceived((prev) => !prev)}
+                className="text-slate-400 hover:text-emerald-400 transition-colors p-1 rounded-md hover:bg-slate-800 cursor-pointer"
+                title={showReceived ? 'Hide amount' : 'Show amount'}
+              >
+                {showReceived ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
             <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg">
               <ArrowUpRight className="w-5 h-5" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-emerald-400">{formatINR(0)}</div>
-            <p className="text-xs text-slate-500 mt-1">Credited this month</p>
+            <div className="text-2xl font-bold text-emerald-400 font-mono tracking-tight">
+              {showReceived ? formatINR(0) : '₹ ••••••'}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {showReceived ? 'Credited this month' : 'Click eye icon to reveal'}
+            </p>
           </div>
         </div>
 
+        {/* Net Savings with Privacy Toggle */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-sm font-medium">Net Savings</span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">Net Savings</span>
+              <button
+                type="button"
+                onClick={() => setShowNetSavings((prev) => !prev)}
+                className="text-slate-400 hover:text-blue-400 transition-colors p-1 rounded-md hover:bg-slate-800 cursor-pointer"
+                title={showNetSavings ? 'Hide amount' : 'Show amount'}
+              >
+                {showNetSavings ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
             <div className="p-2 bg-blue-500/10 text-blue-400 rounded-lg">
               <Wallet className="w-5 h-5" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-blue-400">{formatINR(0)}</div>
-            <p className="text-xs text-slate-500 mt-1">Inflow minus outflow</p>
+            <div className="text-2xl font-bold text-blue-400 font-mono tracking-tight">
+              {showNetSavings ? formatINR(0) : '₹ ••••••'}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {showNetSavings ? 'Inflow minus outflow' : 'Click eye icon to reveal'}
+            </p>
           </div>
         </div>
       </div>
