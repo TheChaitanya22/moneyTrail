@@ -36,3 +36,4 @@ spring:
 app:
   cors:
     allowed-origins: ${FRONTEND_ORIGIN:http://localhost:5173}
+

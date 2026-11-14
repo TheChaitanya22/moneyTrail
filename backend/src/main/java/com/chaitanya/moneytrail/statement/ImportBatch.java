@@ -2,6 +2,7 @@ package com.chaitanya.moneytrail.statement;
 
 import com.chaitanya.moneytrail.account.Account;
 import jakarta.persistence.*;
+import lombok.*;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +12,11 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "import_batches")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ImportBatch {
 
     @Id
@@ -25,19 +31,20 @@ public class ImportBatch {
     @Column(name = "file_name", nullable = false)
     private String fileName;
 
+    @Builder.Default
     @Column(name = "total_rows", nullable = false)
     private int totalRows = 0;
 
+    @Builder.Default
     @Column(name = "imported_rows", nullable = false)
     private int importedRows = 0;
 
+    @Builder.Default
     @Column(name = "duplicate_rows", nullable = false)
     private int duplicateRows = 0;
 
     @Column(name = "imported_at", nullable = false, updatable = false)
     private Instant importedAt;
-
-    public ImportBatch() {}
 
     public ImportBatch(Account account, String fileName, int totalRows, int importedRows, int duplicateRows) {
         this.account = account;
@@ -51,26 +58,4 @@ public class ImportBatch {
     protected void onCreate() {
         this.importedAt = Instant.now();
     }
-
-    // Getters and Setters
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
-
-    public Account getAccount() { return account; }
-    public void setAccount(Account account) { this.account = account; }
-
-    public String getFileName() { return fileName; }
-    public void setFileName(String fileName) { this.fileName = fileName; }
-
-    public int getTotalRows() { return totalRows; }
-    public void setTotalRows(int totalRows) { this.totalRows = totalRows; }
-
-    public int getImportedRows() { return importedRows; }
-    public void setImportedRows(int importedRows) { this.importedRows = importedRows; }
-
-    public int getDuplicateRows() { return duplicateRows; }
-    public void setDuplicateRows(int duplicateRows) { this.duplicateRows = duplicateRows; }
-
-    public Instant getImportedAt() { return importedAt; }
-    public void setImportedAt(Instant importedAt) { this.importedAt = importedAt; }
 }

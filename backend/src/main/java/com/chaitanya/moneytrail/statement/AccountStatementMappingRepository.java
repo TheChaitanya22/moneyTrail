@@ -10,3 +10,4 @@ import java.util.UUID;
 public interface AccountStatementMappingRepository extends JpaRepository<AccountStatementMapping, UUID> {
     Optional<AccountStatementMapping> findByAccountId(UUID accountId);
 }
+

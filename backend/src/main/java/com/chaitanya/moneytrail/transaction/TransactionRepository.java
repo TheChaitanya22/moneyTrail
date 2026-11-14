@@ -21,3 +21,4 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
     @Query("SELECT t FROM Transaction t WHERE t.isCategorized = false AND (t.payeeVpa IS NOT NULL OR t.cleanDescription IS NOT NULL)")
     List<Transaction> findNeedsLabelingQueue();
 }
+

@@ -15,3 +15,4 @@ INSERT INTO categories (name, color, icon, is_system) VALUES
     ('Cash', '#84CC16', 'Banknote', true),
     ('Other', '#94A3B8', 'HelpCircle', true)
 ON CONFLICT (name) DO NOTHING;
+

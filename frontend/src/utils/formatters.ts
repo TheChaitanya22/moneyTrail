@@ -27,3 +27,4 @@ export function formatDate(dateStr: string | null | undefined): string {
     year: 'numeric',
   });
 }
+

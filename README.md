@@ -52,3 +52,4 @@ The Vite dev server will start at `http://localhost:5173` with proxy configured 
 - **Zero Credential Storage**: No net-banking scraping, passwords, or credentials stored.
 - **In-Memory Statement Processing**: Uploaded CSV/Excel files are processed and immediately deleted.
 - **Git Hygiene**: Real statement files (`*.csv`, `*.xlsx`), `.env`, and database volumes are strictly git-ignored.
+

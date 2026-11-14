@@ -10,3 +10,4 @@ public class MoneyTrailApplication {
         SpringApplication.run(MoneyTrailApplication.class, args);
     }
 }
+

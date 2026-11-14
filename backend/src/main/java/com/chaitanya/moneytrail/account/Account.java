@@ -5,21 +5,21 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import lombok.*;
 
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * Represents a bank account (e.g., ICICI Savings, Bank of India Salary).
- *
- * TODO (Mentorship Task 1.1):
- * Review the entity mapping:
- * 1. Notice how we use UUID with @GeneratedValue(strategy = GenerationType.UUID).
- * 2. Notice @Enumerated(EnumType.STRING) - EnumType.ORDINAL can cause data corruption if enum order changes!
- * 3. Verify the validation constraints (@NotBlank, @Size(min=4, max=4), etc.)
  */
 @Entity
 @Table(name = "accounts")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Account {
 
     @Id
@@ -47,6 +47,7 @@ public class Account {
     @Column(name = "account_type", nullable = false, length = 20)
     private AccountType accountType;
 
+    @Builder.Default
     @Column(name = "currency", nullable = false, length = 3)
     private String currency = "INR";
 
@@ -55,8 +56,6 @@ public class Account {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-    public Account() {}
 
     public Account(String name, String bankName, String accountNumberLast4, AccountType accountType) {
         this.name = name;
@@ -79,29 +78,4 @@ public class Account {
     protected void onUpdate() {
         this.updatedAt = Instant.now();
     }
-
-    // Getters and Setters
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
-
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
-
-    public String getBankName() { return bankName; }
-    public void setBankName(String bankName) { this.bankName = bankName; }
-
-    public String getAccountNumberLast4() { return accountNumberLast4; }
-    public void setAccountNumberLast4(String accountNumberLast4) { this.accountNumberLast4 = accountNumberLast4; }
-
-    public AccountType getAccountType() { return accountType; }
-    public void setAccountType(AccountType accountType) { this.accountType = accountType; }
-
-    public String getCurrency() { return currency; }
-    public void setCurrency(String currency) { this.currency = currency; }
-
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

@@ -6,3 +6,4 @@ public enum RuleMatchType {
     KEYWORD_CONTAINS,
     REGEX
 }
+

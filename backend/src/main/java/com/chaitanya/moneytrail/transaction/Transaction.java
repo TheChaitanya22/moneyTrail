@@ -5,6 +5,7 @@ import com.chaitanya.moneytrail.category.Category;
 import com.chaitanya.moneytrail.statement.ImportBatch;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,18 +14,14 @@ import java.util.UUID;
 
 /**
  * Core transaction entity representing an ingested, deduplicated financial record.
- *
- * TODO (Mentorship Task 1.4):
- * Study this entity carefully:
- * 1. Money Handling: Notice 'amount' and 'balanceAfter' use BigDecimal with precision=14, scale=2.
- *    Never use float or double for money.
- * 2. Idempotency: Notice 'dedupeHash' has unique=true. Re-importing a statement will trigger
- *    a unique constraint violation or let us skip duplicates in our service layer.
- * 3. Categorization: Notice @ManyToOne Category is nullable (SET NULL on delete). Uncategorized
- *    transactions sit in the "Needs Labeling" queue.
  */
 @Entity
 @Table(name = "transactions")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Transaction {
 
     @Id
@@ -87,6 +84,7 @@ public class Transaction {
     @Column(name = "user_notes", columnDefinition = "TEXT")
     private String userNotes;
 
+    @Builder.Default
     @Column(name = "is_categorized", nullable = false)
     private boolean isCategorized = false;
 
@@ -100,8 +98,6 @@ public class Transaction {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public Transaction() {}
-
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();
@@ -112,65 +108,4 @@ public class Transaction {
     protected void onUpdate() {
         this.updatedAt = Instant.now();
     }
-
-    // Getters and Setters
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
-
-    public Account getAccount() { return account; }
-    public void setAccount(Account account) { this.account = account; }
-
-    public ImportBatch getImportBatch() { return importBatch; }
-    public void setImportBatch(ImportBatch importBatch) { this.importBatch = importBatch; }
-
-    public LocalDate getTransactionDate() { return transactionDate; }
-    public void setTransactionDate(LocalDate transactionDate) { this.transactionDate = transactionDate; }
-
-    public LocalDate getValueDate() { return valueDate; }
-    public void setValueDate(LocalDate valueDate) { this.valueDate = valueDate; }
-
-    public String getRawDescription() { return rawDescription; }
-    public void setRawDescription(String rawDescription) { this.rawDescription = rawDescription; }
-
-    public String getCleanDescription() { return cleanDescription; }
-    public void setCleanDescription(String cleanDescription) { this.cleanDescription = cleanDescription; }
-
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-
-    public TransactionDirection getDirection() { return direction; }
-    public void setDirection(TransactionDirection direction) { this.direction = direction; }
-
-    public BigDecimal getBalanceAfter() { return balanceAfter; }
-    public void setBalanceAfter(BigDecimal balanceAfter) { this.balanceAfter = balanceAfter; }
-
-    public PaymentMode getPaymentMode() { return paymentMode; }
-    public void setPaymentMode(PaymentMode paymentMode) { this.paymentMode = paymentMode; }
-
-    public String getUpiRefNumber() { return upiRefNumber; }
-    public void setUpiRefNumber(String upiRefNumber) { this.upiRefNumber = upiRefNumber; }
-
-    public String getPayeeVpa() { return payeeVpa; }
-    public void setPayeeVpa(String payeeVpa) { this.payeeVpa = payeeVpa; }
-
-    public String getPayeeName() { return payeeName; }
-    public void setPayeeName(String payeeName) { this.payeeName = payeeName; }
-
-    public Category getCategory() { return category; }
-    public void setCategory(Category category) { this.category = category; }
-
-    public String getUserNotes() { return userNotes; }
-    public void setUserNotes(String userNotes) { this.userNotes = userNotes; }
-
-    public boolean isCategorized() { return isCategorized; }
-    public void setCategorized(boolean categorized) { isCategorized = categorized; }
-
-    public String getDedupeHash() { return dedupeHash; }
-    public void setDedupeHash(String dedupeHash) { this.dedupeHash = dedupeHash; }
-
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

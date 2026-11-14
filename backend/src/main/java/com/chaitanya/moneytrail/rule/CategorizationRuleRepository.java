@@ -10,3 +10,4 @@ import java.util.UUID;
 public interface CategorizationRuleRepository extends JpaRepository<CategorizationRule, UUID> {
     List<CategorizationRule> findByIsActiveTrueOrderByPriorityAsc();
 }
+

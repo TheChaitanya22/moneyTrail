@@ -97,3 +97,4 @@ CREATE TABLE categorization_rules (
 );
 
 CREATE INDEX idx_rules_priority ON categorization_rules(priority ASC);
+
