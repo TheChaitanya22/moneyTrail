@@ -75,8 +75,8 @@ export interface CategorizationRule {
 
 export interface ImportPreviewRow {
   rowNumber: number;
-  date: string;
-  description: string;
+  transactionDate: string;
+  rawDescription: string;
   cleanDescription?: string;
   amount: number;
   direction: TransactionDirection;
@@ -84,13 +84,15 @@ export interface ImportPreviewRow {
   upiRefNumber?: string;
   payeeVpa?: string;
   payeeName?: string;
+  userRemark?: string;
   balanceAfter?: number;
+  dedupeHash: string;
   isDuplicate: boolean;
 }
 
 export interface ImportPreviewResponse {
-  totalRows: number;
+  totalRowsDetected: number;
+  newRowsCount: number;
+  duplicateRowsCount: number;
   previewRows: ImportPreviewRow[];
-  duplicateCount: number;
 }
-
