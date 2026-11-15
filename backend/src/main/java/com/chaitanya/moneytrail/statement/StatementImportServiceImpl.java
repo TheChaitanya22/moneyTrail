@@ -2,6 +2,7 @@ package com.chaitanya.moneytrail.statement;
 
 import com.chaitanya.moneytrail.account.Account;
 import com.chaitanya.moneytrail.account.AccountRepository;
+import com.chaitanya.moneytrail.rule.RuleEngineService;
 import com.chaitanya.moneytrail.statement.upi.ParsedUpiInfo;
 import com.chaitanya.moneytrail.statement.upi.UpiNarrationParser;
 import com.chaitanya.moneytrail.statement.upi.UpiParserFactory;
@@ -28,6 +29,8 @@ public class StatementImportServiceImpl implements StatementImportService {
     private final UpiParserFactory upiParserFactory;
     private final PaymentModeClassifier paymentModeClassifier;
     private final DeduplicationService deduplicationService;
+    private final RuleEngineService ruleEngineService;
+    private final com.chaitanya.moneytrail.rule.CategorizationRuleRepository ruleRepository;
 
     public StatementImportServiceImpl(StatementParserService parserService,
                                       AccountRepository accountRepository,
@@ -35,7 +38,9 @@ public class StatementImportServiceImpl implements StatementImportService {
                                       ImportBatchRepository importBatchRepository,
                                       UpiParserFactory upiParserFactory,
                                       PaymentModeClassifier paymentModeClassifier,
-                                      DeduplicationService deduplicationService) {
+                                      DeduplicationService deduplicationService,
+                                      RuleEngineService ruleEngineService,
+                                      com.chaitanya.moneytrail.rule.CategorizationRuleRepository ruleRepository) {
         this.parserService = parserService;
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
@@ -43,6 +48,8 @@ public class StatementImportServiceImpl implements StatementImportService {
         this.upiParserFactory = upiParserFactory;
         this.paymentModeClassifier = paymentModeClassifier;
         this.deduplicationService = deduplicationService;
+        this.ruleEngineService = ruleEngineService;
+        this.ruleRepository = ruleRepository;
     }
 
     @Override
@@ -133,6 +140,9 @@ public class StatementImportServiceImpl implements StatementImportService {
         List<Transaction> transactionsToSave = new ArrayList<>();
         int duplicateCount = 0;
 
+        List<com.chaitanya.moneytrail.rule.CategorizationRule> activeRules =
+                ruleRepository.findByIsActiveTrueOrderByPriorityAsc();
+
         for (StatementParserService.RawParsedRow raw : rawRows) {
             PaymentMode mode = paymentModeClassifier.classify(raw.description());
             Optional<ParsedUpiInfo> upiInfo = upiParser.parse(raw.description());
@@ -170,6 +180,20 @@ public class StatementImportServiceImpl implements StatementImportService {
                     .userNotes(remark)
                     .dedupeHash(dedupeHash)
                     .build();
+
+            // Run Rule Engine
+            Optional<RuleEngineService.CategorizationResult> match =
+                    ruleEngineService.evaluateTransaction(txn, activeRules);
+
+            if (match.isPresent()) {
+                txn.setCategory(match.get().category());
+                if (match.get().friendlyPayeeLabel() != null && !match.get().friendlyPayeeLabel().isBlank()) {
+                    txn.setPayeeName(match.get().friendlyPayeeLabel());
+                }
+                txn.setCategorized(true);
+            } else {
+                txn.setCategorized(false);
+            }
 
             transactionsToSave.add(txn);
         }
