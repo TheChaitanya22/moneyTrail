@@ -7,6 +7,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.UUID;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -22,4 +24,6 @@ public class CategoryRequest {
 
     @NotBlank(message = "Icon name is required")
     private String icon;
+
+    private UUID parentId;
 }

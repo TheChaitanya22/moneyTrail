@@ -101,9 +101,12 @@ public class StatementParserService {
                 lineNumber++;
                 line = line.trim();
 
-                if (line.isEmpty() || line.startsWith(",,,,") || line.contains("Legends Used in Account Statement")) {
+                if (line.isEmpty() || line.startsWith(",,,,")) {
+                    continue;
+                }
+                if (line.contains("Legends Used in Account Statement")) {
                     if (headerFound) {
-                        // Reached the footer or empty trailer
+                        // Reached the footer legends
                         break;
                     }
                     continue;
@@ -143,22 +146,30 @@ public class StatementParserService {
     // =========================================================================
 
     private List<String> inspectExcelHeaders(MultipartFile file) throws Exception {
+        DataFormatter dataFormatter = new DataFormatter();
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+            FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
             Sheet sheet = workbook.getSheetAt(0);
             for (Row row : sheet) {
                 List<String> rowValues = new ArrayList<>();
-                boolean looksLikeHeader = false;
+                boolean hasDateCol = false;
+                boolean hasDescOrAmountCol = false;
                 for (Cell cell : row) {
-                    String val = getCellValueAsString(cell).trim();
+                    String val = getCellValueAsString(cell, dataFormatter, evaluator).trim();
                     if (!val.isEmpty()) {
                         rowValues.add(val);
                         String lower = val.toLowerCase();
-                        if (lower.contains("date") || lower.contains("remarks") || lower.contains("description")) {
-                            looksLikeHeader = true;
+                        if (lower.contains("date")) {
+                            hasDateCol = true;
+                        }
+                        if (lower.contains("remarks") || lower.contains("description")
+                                || lower.contains("withdrawal") || lower.contains("deposit")
+                                || lower.contains("amount")) {
+                            hasDescOrAmountCol = true;
                         }
                     }
                 }
-                if (looksLikeHeader && rowValues.size() >= 3) {
+                if (hasDateCol && hasDescOrAmountCol && rowValues.size() >= 3) {
                     return rowValues;
                 }
             }
@@ -169,8 +180,10 @@ public class StatementParserService {
     private List<RawParsedRow> parseExcel(MultipartFile file, AccountMappingRequest mapping) throws Exception {
         List<RawParsedRow> rows = new ArrayList<>();
         DateTimeFormatter formatter = resolveDateFormatter(mapping.getDateFormat());
+        DataFormatter dataFormatter = new DataFormatter();
 
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+            FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
             Sheet sheet = workbook.getSheetAt(0);
             boolean headerFound = false;
             Map<String, Integer> headerIndexMap = new HashMap<>();
@@ -178,7 +191,7 @@ public class StatementParserService {
             for (Row row : sheet) {
                 if (!headerFound) {
                     for (Cell cell : row) {
-                        String val = getCellValueAsString(cell).trim();
+                        String val = getCellValueAsString(cell, dataFormatter, evaluator).trim();
                         if (!val.isEmpty()) {
                             headerIndexMap.put(val, cell.getColumnIndex());
                         }
@@ -192,15 +205,14 @@ public class StatementParserService {
                     continue;
                 }
 
-                // Check footer cutoff
-                String firstCellVal = getCellValueAsString(row.getCell(0)).trim();
-                if (firstCellVal.contains("Legends Used") || firstCellVal.contains("Total")) {
+                // Check footer cutoff across any cell in the row (ICICI places legends in Column B)
+                if (isFooterRow(row, dataFormatter, evaluator)) {
                     break;
                 }
 
                 // Extract fields
-                String dateStr = getCellByIndex(row, headerIndexMap.get(mapping.getDateColumn()));
-                String desc = getCellByIndex(row, headerIndexMap.get(mapping.getDescriptionColumn()));
+                String dateStr = getCellByIndex(row, headerIndexMap.get(mapping.getDateColumn()), dataFormatter, evaluator);
+                String desc = getCellByIndex(row, headerIndexMap.get(mapping.getDescriptionColumn()), dataFormatter, evaluator);
                 if (dateStr == null || dateStr.isBlank() || desc == null || desc.isBlank()) {
                     continue;
                 }
@@ -209,15 +221,15 @@ public class StatementParserService {
                 if (date == null) continue;
 
                 ParsedAmount parsedAmount = resolveAmountAndDirection(
-                        getCellByIndex(row, headerIndexMap.get(mapping.getDebitColumn())),
-                        getCellByIndex(row, headerIndexMap.get(mapping.getCreditColumn())),
-                        getCellByIndex(row, headerIndexMap.get(mapping.getAmountColumn())),
-                        getCellByIndex(row, headerIndexMap.get(mapping.getTypeColumn()))
+                        getCellByIndex(row, headerIndexMap.get(mapping.getDebitColumn()), dataFormatter, evaluator),
+                        getCellByIndex(row, headerIndexMap.get(mapping.getCreditColumn()), dataFormatter, evaluator),
+                        getCellByIndex(row, headerIndexMap.get(mapping.getAmountColumn()), dataFormatter, evaluator),
+                        getCellByIndex(row, headerIndexMap.get(mapping.getTypeColumn()), dataFormatter, evaluator)
                 );
 
                 if (parsedAmount == null) continue;
 
-                BigDecimal balance = parseBigDecimal(getCellByIndex(row, headerIndexMap.get(mapping.getBalanceColumn())));
+                BigDecimal balance = parseBigDecimal(getCellByIndex(row, headerIndexMap.get(mapping.getBalanceColumn()), dataFormatter, evaluator));
 
                 rows.add(new RawParsedRow(
                         row.getRowNum() + 1,
@@ -230,6 +242,16 @@ public class StatementParserService {
             }
         }
         return rows;
+    }
+
+    private boolean isFooterRow(Row row, DataFormatter dataFormatter, FormulaEvaluator evaluator) {
+        for (Cell cell : row) {
+            String val = getCellValueAsString(cell, dataFormatter, evaluator).trim();
+            if (val.contains("Legends Used in Account Statement") || val.startsWith("Legends Used")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // =========================================================================
@@ -291,7 +313,10 @@ public class StatementParserService {
         }
 
         BigDecimal singleAmount = parseBigDecimal(amountStr);
-        if (singleAmount != null && singleAmount.compareTo(BigDecimal.ZERO) > 0) {
+        if (singleAmount != null && singleAmount.compareTo(BigDecimal.ZERO) != 0) {
+            if (singleAmount.compareTo(BigDecimal.ZERO) < 0) {
+                return new ParsedAmount(singleAmount.abs(), TransactionDirection.DEBIT);
+            }
             TransactionDirection dir = TransactionDirection.DEBIT;
             if (typeStr != null && (typeStr.toUpperCase().contains("CR") || typeStr.toUpperCase().contains("CREDIT"))) {
                 dir = TransactionDirection.CREDIT;
@@ -341,25 +366,17 @@ public class StatementParserService {
         return idx < record.size() ? record.get(idx).trim() : null;
     }
 
-    private String getCellByIndex(Row row, Integer idx) {
+    private String getCellByIndex(Row row, Integer idx, DataFormatter dataFormatter, FormulaEvaluator evaluator) {
         if (idx == null || idx < 0) return null;
         Cell cell = row.getCell(idx);
-        return getCellValueAsString(cell);
+        return getCellValueAsString(cell, dataFormatter, evaluator);
     }
 
-    private String getCellValueAsString(Cell cell) {
+    private String getCellValueAsString(Cell cell, DataFormatter dataFormatter, FormulaEvaluator evaluator) {
         if (cell == null) return "";
-        return switch (cell.getCellType()) {
-            case STRING -> cell.getStringCellValue();
-            case NUMERIC -> {
-                if (DateUtil.isCellDateFormatted(cell)) {
-                    yield cell.getLocalDateTimeCellValue().toLocalDate().toString();
-                } else {
-                    yield BigDecimal.valueOf(cell.getNumericCellValue()).toPlainString();
-                }
-            }
-            case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
-            default -> "";
-        };
+        if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+            return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+        }
+        return dataFormatter.formatCellValue(cell, evaluator);
     }
 }

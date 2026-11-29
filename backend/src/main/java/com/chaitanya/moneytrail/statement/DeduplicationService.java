@@ -34,6 +34,19 @@ public class DeduplicationService {
                                     BigDecimal amount,
                                     TransactionDirection direction,
                                     String refOrDesc) {
+        return computeDedupeHash(accountId, transactionDate, amount, direction, refOrDesc, 1);
+    }
+
+    /**
+     * Computes a SHA-256 hash with an intra-day occurrence index for non-RRN rows
+     * so legitimate identical same-day charges/swipes do not collide.
+     */
+    public String computeDedupeHash(UUID accountId,
+                                    LocalDate transactionDate,
+                                    BigDecimal amount,
+                                    TransactionDirection direction,
+                                    String refOrDesc,
+                                    int occurrenceIndex) {
         if (accountId == null || transactionDate == null || amount == null || direction == null) {
             throw new IllegalArgumentException("Cannot compute dedupe hash with null mandatory components");
         }
@@ -53,6 +66,10 @@ public class DeduplicationService {
                 direction.name(),
                 normalizedRef
         );
+
+        if (occurrenceIndex > 1) {
+            rawFingerprint = rawFingerprint + "|occ:" + occurrenceIndex;
+        }
 
         return sha256(rawFingerprint);
     }

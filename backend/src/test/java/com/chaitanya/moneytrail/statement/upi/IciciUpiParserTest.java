@@ -89,4 +89,20 @@ class IciciUpiParserTest {
         Optional<ParsedUpiInfo> result = parser.parse(raw);
         assertThat(result).isEmpty();
     }
+
+    @Test
+    @DisplayName("Parse UPI narration when user note contains slashes")
+    void testNoteWithSlashes() {
+        String raw = "UPI/Friend/friend@okicici/lunch/coffee/snack/ICICI Bank/123456789012/ICIabc999";
+        Optional<ParsedUpiInfo> result = parser.parse(raw);
+
+        assertThat(result).isPresent();
+        ParsedUpiInfo info = result.get();
+        assertThat(info.getPayeeName()).isEqualTo("Friend");
+        assertThat(info.getPayeeVpa()).isEqualTo("friend@okicici");
+        assertThat(info.getUserRemark()).isEqualTo("lunch/coffee/snack");
+        assertThat(info.getBeneficiaryBank()).isEqualTo("ICICI Bank");
+        assertThat(info.getUpiRefNumber()).isEqualTo("123456789012");
+        assertThat(info.getInternalOrderRef()).isEqualTo("ICIabc999");
+    }
 }

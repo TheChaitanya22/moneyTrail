@@ -40,11 +40,18 @@ public class CategoryServiceImpl implements CategoryService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Category already exists: " + request.getName());
         }
 
+        Category parent = null;
+        if (request.getParentId() != null) {
+            parent = categoryRepository.findById(request.getParentId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parent category not found: " + request.getParentId()));
+        }
+
         Category category = Category.builder()
                 .name(request.getName().trim())
                 .color(request.getColor().trim())
                 .icon(request.getIcon().trim())
                 .isSystem(false)
+                .parent(parent)
                 .build();
 
         Category saved = categoryRepository.save(category);

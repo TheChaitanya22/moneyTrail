@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Building2, Trash2, CheckCircle2, ShieldCheck, X } from 'lucide-react';
+import { Plus, Building2, Trash2, Edit2, X } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { Account, AccountType } from '../types';
 
 export const AccountsPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Form State
   const [name, setName] = useState('');
   const [bankName, setBankName] = useState('ICICI Bank');
   const [accountNumberLast4, setAccountNumberLast4] = useState('');
@@ -16,14 +17,12 @@ export const AccountsPage: React.FC = () => {
   const [currency] = useState('INR');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // 1. Fetch Accounts
   const { data: accounts = [], isLoading } = useQuery({
     queryKey: ['accounts'],
     queryFn: () => apiFetch<Account[]>('/accounts'),
   });
 
-  // 2. Add Account Mutation
-  const addAccountMutation = useMutation({
+  const saveAccountMutation = useMutation({
     mutationFn: async () => {
       if (!name.trim()) throw new Error('Account name is required');
       if (!bankName.trim()) throw new Error('Bank name is required');
@@ -31,205 +30,234 @@ export const AccountsPage: React.FC = () => {
         throw new Error('Last 4 digits must be exactly 4 numeric digits');
       }
 
-      return apiFetch('/accounts', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: name.trim(),
-          bankName: bankName.trim(),
-          accountNumberLast4: accountNumberLast4.trim(),
-          accountType,
-          currency,
-        }),
-      });
+      const payload = {
+        name: name.trim(),
+        bankName: bankName.trim(),
+        accountNumberLast4: accountNumberLast4.trim(),
+        accountType,
+        currency,
+      };
+
+      if (editingId) {
+        return apiFetch(`/accounts/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      }
+      return apiFetch('/accounts', { method: 'POST', body: JSON.stringify(payload) });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      setShowAddModal(false);
+      setShowModal(false);
+      setEditingId(null);
       setName('');
       setAccountNumberLast4('');
       setErrorMsg('');
     },
-    onError: (err: any) => {
-      setErrorMsg(err.message || 'Failed to create account');
+    onError: (err: Error) => {
+      setErrorMsg(err.message || 'Failed to save account');
     },
   });
 
-  // 3. Delete Account Mutation
   const deleteAccountMutation = useMutation({
     mutationFn: (id: string) => apiFetch(`/accounts/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmDeleteId(null);
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
     },
   });
 
+  const openAddModal = () => {
+    setEditingId(null);
+    setName('');
+    setBankName('ICICI Bank');
+    setAccountNumberLast4('');
+    setAccountType('SAVINGS');
+    setErrorMsg('');
+    setShowModal(true);
+  };
+
+  const openEditModal = (acc: Account) => {
+    setEditingId(acc.id);
+    setName(acc.name);
+    setBankName(acc.bankName);
+    setAccountNumberLast4(acc.accountNumberLast4);
+    setAccountType(acc.accountType);
+    setErrorMsg('');
+    setShowModal(true);
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Bank Accounts</h1>
-          <p className="text-sm text-slate-400">
-            Manage your connected bank accounts (e.g. ICICI Bank, Bank of India) and their statement sources.
-          </p>
+          <div className="text-xs uppercase tracking-wider" style={{ color: 'var(--mt-muted)' }}>
+            Connected Sources
+          </div>
+          <h1 className="font-heading text-2xl sm:text-3xl font-semibold tracking-tight mt-0.5">
+            Bank Accounts
+          </h1>
         </div>
+
         <button
-          onClick={() => {
-            setErrorMsg('');
-            setShowAddModal(true);
-          }}
-          className="flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-medium rounded-lg text-sm transition-colors shadow-lg shadow-emerald-500/20 cursor-pointer"
+          onClick={openAddModal}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer"
+          style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
         >
-          <Plus className="w-4 h-4" />
-          Add Account
+          <Plus className="w-4 h-4" /> Add Account
         </button>
       </div>
 
-      {/* Account Cards */}
       {isLoading ? (
-        <div className="py-12 text-center text-slate-500 text-sm">Loading accounts...</div>
+        <div className="py-12 text-center text-xs" style={{ color: 'var(--mt-muted)' }}>Loading accounts...</div>
       ) : accounts.length === 0 ? (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center">
-          <Building2 className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="font-semibold text-slate-100">No Bank Accounts Added Yet</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-4">
-            Add your ICICI Bank, Bank of India, or other accounts to start tracking your bank statements.
+        <div
+          className="rounded-xl border p-12 text-center space-y-3"
+          style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+        >
+          <Building2 className="w-9 h-9 mx-auto" style={{ color: 'var(--mt-muted)' }} />
+          <div className="font-semibold text-sm">No Bank Accounts Yet</div>
+          <p className="text-xs max-w-sm mx-auto" style={{ color: 'var(--mt-muted)' }}>
+            Add your ICICI Bank account to start importing statements.
           </p>
           <button
-            onClick={() => setShowAddModal(true)}
-            className="px-4 py-2 bg-emerald-500 text-slate-950 font-bold text-xs rounded-lg hover:bg-emerald-600 transition-colors cursor-pointer"
+            onClick={openAddModal}
+            className="px-4 py-2 rounded-lg text-xs font-medium cursor-pointer"
+            style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
           >
-            Create Your First Account
+            Add ICICI Account
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {accounts.map((acc) => {
-            const isIcici = acc.bankName.toLowerCase().includes('icici');
-            const isBoi = acc.bankName.toLowerCase().includes('india');
-
-            return (
-              <div
-                key={acc.id}
-                className="bg-slate-900/60 border border-slate-800 rounded-xl p-5 relative overflow-hidden group hover:border-slate-700 transition-colors"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`p-3 rounded-xl border ${
-                        isIcici
-                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                          : isBoi
-                          ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                          : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                      }`}
-                    >
-                      <Building2 className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-slate-100">{acc.name}</h3>
-                      <p className="text-xs text-slate-400">
-                        {acc.bankName} &bull; &bull;&bull;&bull;&bull; {acc.accountNumberLast4}
-                      </p>
-                    </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {accounts.map((acc) => (
+            <div
+              key={acc.id}
+              className="rounded-xl border p-5 space-y-4"
+              style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="p-2.5 rounded-lg border"
+                    style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)' }}
+                  >
+                    <Building2 className="w-5 h-5" />
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
-                      {acc.accountType}
-                    </span>
-                    <button
-                      onClick={() => {
-                        if (confirm(`Are you sure you want to delete ${acc.name}?`)) {
-                          deleteAccountMutation.mutate(acc.id);
-                        }
-                      }}
-                      className="p-1 text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
-                      title="Delete Account"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  <div>
+                    <h3 className="font-semibold text-sm">{acc.name}</h3>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--mt-muted)' }}>
+                      {acc.bankName} &middot; &bull;&bull;&bull;&bull; {acc.accountNumberLast4}
+                    </p>
                   </div>
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                  <div className="flex items-center gap-1.5 text-emerald-400/90 font-mono text-[11px]">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Currency: {acc.currency}</span>
-                  </div>
-                  <span className="text-slate-500">Ready for Import</span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="text-[11px] px-2 py-0.5 rounded border font-medium"
+                    style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)', color: 'var(--mt-muted)' }}
+                  >
+                    {acc.accountType}
+                  </span>
+                  <button
+                    onClick={() => openEditModal(acc)}
+                    className="p-1.5 cursor-pointer"
+                    style={{ color: 'var(--mt-muted)' }}
+                    title="Edit Account"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setConfirmDeleteId(acc.id)}
+                    className="p-1.5 cursor-pointer"
+                    style={{ color: 'var(--mt-warn)' }}
+                    title="Delete Account"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-            );
-          })}
+
+              <div
+                className="pt-3 border-t flex items-center justify-between text-xs"
+                style={{ borderColor: 'var(--mt-border)', color: 'var(--mt-muted)' }}
+              >
+                <span>Currency: {acc.currency}</span>
+                <span>Ready for ICICI statements</span>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Add Account Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-emerald-400" />
-                Add Bank Account
+      {/* Add / Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div
+            className="rounded-xl border w-full max-w-md p-6 space-y-4"
+            style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+          >
+            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--mt-border)' }}>
+              <h3 className="font-heading text-lg font-semibold">
+                {editingId ? 'Edit Account' : 'Add Bank Account'}
               </h3>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
+              <button onClick={() => setShowModal(false)} className="cursor-pointer" style={{ color: 'var(--mt-muted)' }}>
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-400 text-xs">
+              <div
+                className="p-3 rounded-lg border text-xs"
+                style={{ backgroundColor: 'var(--mt-warn-soft)', borderColor: 'var(--mt-warn)', color: 'var(--mt-warn)' }}
+              >
                 {errorMsg}
               </div>
             )}
 
-            <div className="space-y-4 text-xs">
+            <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1 font-medium">Account Friendly Name</label>
+                <label className="block mb-1" style={{ color: 'var(--mt-muted)' }}>Friendly Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. ICICI Salary, BOI Personal"
+                  placeholder="e.g. ICICI Salary"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border px-3 py-2"
+                  style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
                 />
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1 font-medium">Bank Name</label>
+                <label className="block mb-1" style={{ color: 'var(--mt-muted)' }}>Bank Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. ICICI Bank or Bank of India"
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border px-3 py-2"
+                  style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1 font-medium">Last 4 Digits</label>
+                  <label className="block mb-1" style={{ color: 'var(--mt-muted)' }}>Last 4 Digits</label>
                   <input
                     type="text"
                     maxLength={4}
-                    placeholder="1234"
+                    placeholder="3037"
                     value={accountNumberLast4}
                     onChange={(e) => setAccountNumberLast4(e.target.value.replace(/\D/g, ''))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border px-3 py-2 font-mono"
+                    style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
                   />
                 </div>
-
                 <div>
-                  <label className="block text-slate-400 mb-1 font-medium">Account Type</label>
+                  <label className="block mb-1" style={{ color: 'var(--mt-muted)' }}>Account Type</label>
                   <select
                     value={accountType}
                     onChange={(e) => setAccountType(e.target.value as AccountType)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border px-3 py-2"
+                    style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
                   >
                     <option value="SAVINGS">SAVINGS</option>
                     <option value="CURRENT">CURRENT</option>
@@ -239,22 +267,54 @@ export const AccountsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--mt-border)' }}>
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
-                className="px-4 py-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+                onClick={() => setShowModal(false)}
+                className="px-4 py-2 rounded-lg border text-xs cursor-pointer"
+                style={{ borderColor: 'var(--mt-border)', color: 'var(--mt-muted)' }}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={addAccountMutation.isPending}
-                onClick={() => addAccountMutation.mutate()}
-                className="flex items-center gap-1.5 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-bold rounded-lg text-xs cursor-pointer shadow-sm transition-colors"
+                disabled={saveAccountMutation.isPending}
+                onClick={() => saveAccountMutation.mutate()}
+                className="px-4 py-2 rounded-lg text-xs font-medium disabled:opacity-40 cursor-pointer"
+                style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
               >
-                <CheckCircle2 className="w-4 h-4" />
-                Save Account
+                {editingId ? 'Update' : 'Save Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div
+            className="rounded-xl border w-full max-w-sm p-6 space-y-4"
+            style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+          >
+            <h3 className="font-heading text-lg font-semibold">Delete Account?</h3>
+            <p className="text-xs" style={{ color: 'var(--mt-muted)' }}>
+              This permanently removes the account and all imported transactions belonging to it.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="px-4 py-2 rounded-lg border text-xs cursor-pointer"
+                style={{ borderColor: 'var(--mt-border)', color: 'var(--mt-muted)' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => deleteAccountMutation.mutate(confirmDeleteId)}
+                className="px-4 py-2 rounded-lg text-xs font-medium text-white cursor-pointer"
+                style={{ backgroundColor: 'var(--mt-warn)' }}
+              >
+                Delete Permanently
               </button>
             </div>
           </div>

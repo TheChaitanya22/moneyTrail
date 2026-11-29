@@ -18,6 +18,8 @@ public class CategoryResponse {
     private String color;
     private String icon;
     private boolean isSystem;
+    private UUID parentId;
+    private String parentName;
     private Instant createdAt;
 
     public static CategoryResponse fromEntity(Category category) {
@@ -27,6 +29,8 @@ public class CategoryResponse {
                 .color(category.getColor())
                 .icon(category.getIcon())
                 .isSystem(category.isSystem())
+                .parentId(category.getParent() != null ? category.getParent().getId() : null)
+                .parentName(category.getParent() != null ? category.getParent().getName() : null)
                 .createdAt(category.getCreatedAt())
                 .build();
     }

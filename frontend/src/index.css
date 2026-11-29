@@ -1,13 +1,91 @@
 @import "tailwindcss";
 
-:root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+/* ============================================================================
+   MoneyTrail Dual-Theme Design System
+   Light: "Paper & Ink" (Warm editorial stone & crisp white sheets)
+   Dark:  "Quiet Obsidian" (Matte charcoal & whisper-thin borders)
+   ============================================================================ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --mt-bg: #FAF9F6;
+  --mt-sidebar: #F4F2EC;
+  --mt-surface: #FFFFFF;
+  --mt-surface-soft: #F7F5F0;
+  --mt-surface-hover: #F2EFE9;
+  --mt-border: #E6E3DC;
+  --mt-border-strong: #D3CFC5;
+  --mt-grid: #EFECE6;
+  --mt-text: #18181B;
+  --mt-muted: #6E6D68;
+  --mt-accent: #18181B;
+  --mt-accent-fg: #FFFFFF;
+  --mt-good: #15803D;
+  --mt-good-soft: #ECFDF5;
+  --mt-warn: #B91C1C;
+  --mt-warn-soft: #FEF2F2;
+  --mt-amber: #B45309;
+  --mt-amber-soft: #FEF3C7;
+  --mt-blue: #1D4ED8;
+  --mt-blue-soft: #EFF6FF;
+  --mt-cal-zero: #DCFCE7;
+  --mt-cal-zero-border: #16A34A;
+  --mt-cal-low: #EEECE6;
+  --mt-cal-mid: #A8A29E;
+  --mt-cal-high: #18181B;
+  --mt-cal-high-fg: #FFFFFF;
+  --mt-heading-font: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+}
+
+[data-theme="dark"] {
   color-scheme: dark;
+  --mt-bg: #0C0D0F;
+  --mt-sidebar: #101215;
+  --mt-surface: #14161A;
+  --mt-surface-soft: #191C21;
+  --mt-surface-hover: #1E2228;
+  --mt-border: rgba(255, 255, 255, 0.08);
+  --mt-border-strong: rgba(255, 255, 255, 0.16);
+  --mt-grid: rgba(255, 255, 255, 0.05);
+  --mt-text: #F4F4F5;
+  --mt-muted: #8B909A;
+  --mt-accent: #F4F4F5;
+  --mt-accent-fg: #0C0D0F;
+  --mt-good: #34D399;
+  --mt-good-soft: rgba(52, 211, 153, 0.12);
+  --mt-warn: #F87171;
+  --mt-warn-soft: rgba(248, 113, 113, 0.12);
+  --mt-amber: #F59E0B;
+  --mt-amber-soft: rgba(245, 158, 11, 0.12);
+  --mt-blue: #60A5FA;
+  --mt-blue-soft: rgba(96, 165, 250, 0.12);
+  --mt-cal-zero: rgba(52, 211, 153, 0.14);
+  --mt-cal-zero-border: #34D399;
+  --mt-cal-low: #1F2329;
+  --mt-cal-mid: #4B5260;
+  --mt-cal-high: #E4E4E7;
+  --mt-cal-high-fg: #0C0D0F;
+  --mt-heading-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 body {
   margin: 0;
-  background-color: #090d16;
-  color: #f1f5f9;
+  background-color: var(--mt-bg);
+  color: var(--mt-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
+.font-heading {
+  font-family: var(--mt-heading-font);
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

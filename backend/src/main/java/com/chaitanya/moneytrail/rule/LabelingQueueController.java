@@ -22,6 +22,11 @@ public class LabelingQueueController {
         return ResponseEntity.ok(labelingQueueService.getNeedsLabelingQueue());
     }
 
+    @PostMapping("/ai-suggest")
+    public ResponseEntity<Map<String, GeminiCategorizationClient.GeminiSuggestion>> suggestWithAi() {
+        return ResponseEntity.ok(labelingQueueService.suggestWithAi());
+    }
+
     @PostMapping("/resolve")
     public ResponseEntity<Map<String, Object>> resolveLabeling(@Valid @RequestBody ResolveLabelingRequest request) {
         int updated = labelingQueueService.resolveLabeling(request);

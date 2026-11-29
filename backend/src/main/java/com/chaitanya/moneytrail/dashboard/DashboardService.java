@@ -5,15 +5,19 @@ import java.util.UUID;
 
 public interface DashboardService {
 
-    DashboardSummaryResponse getSummary(String monthStr, UUID accountId);
+    List<String> getAvailableMonths();
 
-    List<CategorySpendResponse> getSpendByCategory(String monthStr, UUID accountId);
+    DashboardSummaryResponse getSummary(String monthStr, UUID accountId, boolean excludeTransfers);
 
-    List<ModeSpendResponse> getSpendByMode(String monthStr, UUID accountId);
+    List<CategorySpendResponse> getSpendByCategory(String monthStr, UUID accountId, boolean excludeTransfers);
 
-    List<TopPayeeResponse> getTopPayees(String monthStr, UUID accountId, int limit);
+    List<ModeSpendResponse> getSpendByMode(String monthStr, UUID accountId, boolean excludeTransfers);
 
-    List<MonthlyTrendResponse> getMonthlyTrend(int months);
+    List<TopPayeeResponse> getTopPayees(String monthStr, UUID accountId, int limit, boolean excludeTransfers);
 
-    List<AccountSpendResponse> getSpendByAccount(String monthStr);
+    List<MonthlyTrendResponse> getMonthlyTrend(int months, UUID accountId, boolean excludeTransfers);
+
+    List<AccountSpendResponse> getSpendByAccount(String monthStr, boolean excludeTransfers);
+
+    PersonalInsightsResponse getPersonalInsights(String monthStr, UUID accountId, boolean excludeTransfers);
 }

@@ -68,6 +68,8 @@ public class StatementImportServiceImpl implements StatementImportService {
 
         List<ImportPreviewRow> previewRows = new ArrayList<>();
         int duplicateCount = 0;
+        Map<String, Integer> nonRrnOccurrences = new HashMap<>();
+        Set<String> seenHashesInBatch = new HashSet<>();
 
         for (StatementParserService.RawParsedRow raw : rawRows) {
             PaymentMode mode = paymentModeClassifier.classify(raw.description());
@@ -78,15 +80,22 @@ public class StatementImportServiceImpl implements StatementImportService {
             String payee = upiInfo.map(ParsedUpiInfo::getPayeeName).orElse(null);
             String remark = upiInfo.map(ParsedUpiInfo::getUserRemark).orElse(null);
 
+            int occurrence = 1;
+            if (rrn == null) {
+                String key = raw.date() + "|" + raw.amount().toPlainString() + "|" + raw.direction() + "|" + raw.description().trim().toLowerCase();
+                occurrence = nonRrnOccurrences.merge(key, 1, Integer::sum);
+            }
+
             String dedupeHash = deduplicationService.computeDedupeHash(
                     account.getId(),
                     raw.date(),
                     raw.amount(),
                     raw.direction(),
-                    rrn != null ? rrn : raw.description()
+                    rrn != null ? rrn : raw.description(),
+                    occurrence
             );
 
-            boolean isDuplicate = transactionRepository.existsByDedupeHash(dedupeHash);
+            boolean isDuplicate = !seenHashesInBatch.add(dedupeHash) || transactionRepository.existsByDedupeHash(dedupeHash);
             if (isDuplicate) {
                 duplicateCount++;
             }
@@ -139,6 +148,8 @@ public class StatementImportServiceImpl implements StatementImportService {
 
         List<Transaction> transactionsToSave = new ArrayList<>();
         int duplicateCount = 0;
+        Map<String, Integer> nonRrnOccurrences = new HashMap<>();
+        Set<String> seenHashesInBatch = new HashSet<>();
 
         List<com.chaitanya.moneytrail.rule.CategorizationRule> activeRules =
                 ruleRepository.findByIsActiveTrueOrderByPriorityAsc();
@@ -152,15 +163,22 @@ public class StatementImportServiceImpl implements StatementImportService {
             String payee = upiInfo.map(ParsedUpiInfo::getPayeeName).orElse(null);
             String remark = upiInfo.map(ParsedUpiInfo::getUserRemark).orElse(null);
 
+            int occurrence = 1;
+            if (rrn == null) {
+                String key = raw.date() + "|" + raw.amount().toPlainString() + "|" + raw.direction() + "|" + raw.description().trim().toLowerCase();
+                occurrence = nonRrnOccurrences.merge(key, 1, Integer::sum);
+            }
+
             String dedupeHash = deduplicationService.computeDedupeHash(
                     account.getId(),
                     raw.date(),
                     raw.amount(),
                     raw.direction(),
-                    rrn != null ? rrn : raw.description()
+                    rrn != null ? rrn : raw.description(),
+                    occurrence
             );
 
-            if (transactionRepository.existsByDedupeHash(dedupeHash)) {
+            if (!seenHashesInBatch.add(dedupeHash) || transactionRepository.existsByDedupeHash(dedupeHash)) {
                 duplicateCount++;
                 continue; // Skip duplicate!
             }

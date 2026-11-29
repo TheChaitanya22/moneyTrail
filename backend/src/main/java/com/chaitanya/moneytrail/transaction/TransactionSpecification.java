@@ -1,5 +1,6 @@
 package com.chaitanya.moneytrail.transaction;
 
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -25,7 +26,11 @@ public class TransactionSpecification {
             }
 
             if (filter.getCategoryId() != null) {
-                predicates.add(cb.equal(root.get("category").get("id"), filter.getCategoryId()));
+                var catJoin = root.join("category", JoinType.LEFT);
+                predicates.add(cb.or(
+                        cb.equal(catJoin.get("id"), filter.getCategoryId()),
+                        cb.equal(catJoin.get("parent").get("id"), filter.getCategoryId())
+                ));
             }
 
             if (filter.getDirection() != null) {

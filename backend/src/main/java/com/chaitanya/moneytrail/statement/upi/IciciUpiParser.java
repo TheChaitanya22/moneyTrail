@@ -57,24 +57,51 @@ public class IciciUpiParser implements UpiNarrationParser {
         // Tip: You can implement this using String.split("/") or a java.util.regex.Pattern.
         // Try implementing it below, and run the unit test: IciciUpiParserTest!
 
-        if (rawDescription == null || !rawDescription.toUpperCase().startsWith("UPI/")) {
+        if (rawDescription == null || !rawDescription.trim().toUpperCase().startsWith("UPI/")) {
             return Optional.empty();
         }
 
-        String[] parts = rawDescription.split("/");
+        String[] parts = rawDescription.trim().split("/");
         if (parts.length < 6) {
             return Optional.empty();
         }
 
         String payeeName = parts[1].trim();
         String payeeVpa = parts[2].trim();
-        String userRemark = parts[3].trim();
-        String bank = parts[4].trim();
-        String rrn = parts[5].trim();
-        String internalRef = parts.length > 6 ? parts[6].trim() : null;
+
+        // Locate the 12-digit UPI RRN from the right so slashes inside user notes don't shift fields
+        int rrnIndex = -1;
+        for (int i = parts.length - 1; i >= 5; i--) {
+            if (parts[i].trim().matches("\\d{12}")) {
+                rrnIndex = i;
+                break;
+            }
+        }
+
+        String userRemark;
+        String bank;
+        String rrn;
+        String internalRef;
+
+        if (rrnIndex != -1) {
+            rrn = parts[rrnIndex].trim();
+            bank = parts[rrnIndex - 1].trim();
+            internalRef = (rrnIndex + 1 < parts.length) ? parts[rrnIndex + 1].trim() : null;
+            StringBuilder remarkBuilder = new StringBuilder();
+            for (int i = 3; i <= rrnIndex - 2; i++) {
+                if (!remarkBuilder.isEmpty()) remarkBuilder.append("/");
+                remarkBuilder.append(parts[i].trim());
+            }
+            userRemark = remarkBuilder.toString().trim();
+        } else {
+            userRemark = parts[3].trim();
+            bank = parts[4].trim();
+            rrn = parts[5].trim();
+            internalRef = parts.length > 6 ? parts[6].trim() : null;
+        }
 
         // Clean up placeholder remarks
-        if ("NO REMARK".equalsIgnoreCase(userRemark) || "UPI".equalsIgnoreCase(userRemark)) {
+        if (userRemark.isEmpty() || "NO REMARK".equalsIgnoreCase(userRemark) || "UPI".equalsIgnoreCase(userRemark)) {
             userRemark = null;
         }
 

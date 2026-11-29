@@ -42,6 +42,10 @@ public class Category {
     @Column(name = "is_system", nullable = false)
     private boolean isSystem = false;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private Category parent;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

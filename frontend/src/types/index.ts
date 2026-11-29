@@ -38,12 +38,16 @@ export interface Category {
   color: string;
   icon: string;
   isSystem: boolean;
+  parentId?: string | null;
+  parentName?: string | null;
   createdAt: string;
 }
 
 export interface Transaction {
   id: string;
   accountId: string;
+  accountName?: string;
+  bankName?: string;
   importBatchId?: string;
   transactionDate: string;
   valueDate?: string;
@@ -95,4 +99,73 @@ export interface ImportPreviewResponse {
   newRowsCount: number;
   duplicateRowsCount: number;
   previewRows: ImportPreviewRow[];
+}
+
+export interface SubcategoryBreakdown {
+  categoryId: string;
+  categoryName: string;
+  totalAmount: number;
+  transactionCount: number;
+  averageAmount: number;
+  percentageOfParent: number;
+}
+
+export interface CategoryBreakdown {
+  categoryId: string | null;
+  categoryName: string;
+  color: string;
+  totalAmount: number;
+  transactionCount: number;
+  percentage: number;
+  deltaVsLastMonth: number | null;
+  subcategories: SubcategoryBreakdown[];
+}
+
+export interface CalendarDayStat {
+  day: number;
+  date: string;
+  amount: number;
+  transactionCount: number;
+}
+
+export interface WeekdayStat {
+  dayLabel: string;
+  totalAmount: number;
+  averageAmount: number;
+  transactionCount: number;
+  weekend: boolean;
+}
+
+export interface TicketTierStat {
+  label: string;
+  hint: string;
+  count: number;
+  totalAmount: number;
+  percentage: number;
+}
+
+export interface RepeatHabitStat {
+  payeeName: string;
+  count: number;
+  averageAmount: number;
+  totalAmount: number;
+}
+
+export interface PersonalInsights {
+  month: string;
+  totalSpent: number;
+  dailyAverage: number;
+  deltaVsLastMonth: number | null;
+  activeDaysCount: number;
+  zeroSpendDaysCount: number;
+  bestZeroSpendStreak: number;
+  microSpendCount: number;
+  microSpendTotal: number;
+  weekendAvgDaily: number;
+  weekdayAvgDaily: number;
+  categoryBreakdown: CategoryBreakdown[];
+  calendarDays: CalendarDayStat[];
+  weekdayStats: WeekdayStat[];
+  ticketTiers: TicketTierStat[];
+  repeatHabits: RepeatHabitStat[];
 }

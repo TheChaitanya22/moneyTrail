@@ -1,11 +1,15 @@
 package com.chaitanya.moneytrail.statement;
 
 import com.chaitanya.moneytrail.transaction.TransactionDirection;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -109,5 +113,76 @@ class StatementParserServiceTest {
         assertThat(row10.amount()).isEqualByComparingTo(new BigDecimal("23179.00"));
         assertThat(row10.direction()).isEqualTo(TransactionDirection.CREDIT);
         assertThat(row10.description()).contains("PHONON COMMUNICATIONS");
+    }
+
+    @Test
+    @DisplayName("Inspect and parse ICICI XLSX skipping Row 5 date-range trap, ignoring extra columns, and stopping at Column B Legends")
+    void testIciciExcelWithPreambleExtraColumnsAndColumnBLegends() throws Exception {
+        byte[] xlsxBytes;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet("OpTransactionHistory");
+            // Row 5 (index 4): ICICI metadata with 4 cells including 'Transaction Date from'
+            Row r5 = sheet.createRow(4);
+            r5.createCell(1).setCellValue("Transaction Date from");
+            r5.createCell(3).setCellValue("01,11,2026");
+            r5.createCell(4).setCellValue("to");
+            r5.createCell(5).setCellValue("11,11,2026");
+
+            // Row 13 (index 12): Actual ICICI Header Row starting at Column B (index 1)
+            Row r13 = sheet.createRow(12);
+            r13.createCell(1).setCellValue("S No.");
+            r13.createCell(2).setCellValue("Value Date");
+            r13.createCell(3).setCellValue("Transaction Date");
+            r13.createCell(4).setCellValue("Cheque Number");
+            r13.createCell(5).setCellValue("Transaction Remarks");
+            r13.createCell(6).setCellValue("Withdrawal Amount(INR)");
+            r13.createCell(7).setCellValue("Deposit Amount(INR)");
+
+            // Row 14: Normal expense
+            Row r14 = sheet.createRow(13);
+            r14.createCell(1).setCellValue("1");
+            r14.createCell(2).setCellValue("02,11,2026");
+            r14.createCell(3).setCellValue("02,11,2026");
+            r14.createCell(5).setCellValue("UPI/Total Gas/gas@okicici/fuel/ICICI/111122223333/ICI1");
+            r14.createCell(6).setCellValue("500.00");
+            r14.createCell(7).setCellValue("0.00");
+
+            // Row 15: Legends footer placed in Column B (index 1), Column A empty
+            Row r15 = sheet.createRow(14);
+            r15.createCell(1).setCellValue("Legends Used in Account Statement");
+
+            // Row 16: Legend noise that must NOT be parsed
+            Row r16 = sheet.createRow(15);
+            r16.createCell(3).setCellValue("03,11,2026");
+            r16.createCell(5).setCellValue("Legend row");
+            r16.createCell(6).setCellValue("999.00");
+
+            wb.write(out);
+            xlsxBytes = out.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "icici.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                xlsxBytes
+        );
+
+        List<String> headers = parserService.inspectHeaders(file);
+        assertThat(headers).contains("S No.", "Transaction Date", "Transaction Remarks", "Withdrawal Amount(INR)", "Deposit Amount(INR)");
+        assertThat(headers).doesNotContain("Transaction Date from");
+
+        AccountMappingRequest mapping = AccountMappingRequest.builder()
+                .dateColumn("Transaction Date")
+                .dateFormat("dd,MM,yyyy")
+                .descriptionColumn("Transaction Remarks")
+                .debitColumn("Withdrawal Amount(INR)")
+                .creditColumn("Deposit Amount(INR)")
+                .hasHeader(true)
+                .build();
+
+        List<StatementParserService.RawParsedRow> parsed = parserService.parseStatement(file, mapping);
+        assertThat(parsed).hasSize(1);
+        assertThat(parsed.get(0).amount()).isEqualByComparingTo(new BigDecimal("500.00"));
+        assertThat(parsed.get(0).direction()).isEqualTo(TransactionDirection.DEBIT);
     }
 }
