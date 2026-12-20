@@ -18,6 +18,7 @@ public class TransactionFilter {
     private LocalDate endDate;
     private UUID accountId;
     private UUID categoryId;
+    private UUID importBatchId;
     private TransactionDirection direction;
     private PaymentMode paymentMode;
     private String searchQuery;

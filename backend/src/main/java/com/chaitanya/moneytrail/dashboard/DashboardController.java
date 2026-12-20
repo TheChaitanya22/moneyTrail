@@ -25,55 +25,26 @@ public class DashboardController {
     public ResponseEntity<DashboardSummaryResponse> getSummary(
             @RequestParam(required = false) String month,
             @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getSummary(month, accountId, excludeTransfers));
-    }
-
-    @GetMapping("/spend-by-category")
-    public ResponseEntity<List<CategorySpendResponse>> getSpendByCategory(
-            @RequestParam(required = false) String month,
-            @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getSpendByCategory(month, accountId, excludeTransfers));
-    }
-
-    @GetMapping("/spend-by-mode")
-    public ResponseEntity<List<ModeSpendResponse>> getSpendByMode(
-            @RequestParam(required = false) String month,
-            @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getSpendByMode(month, accountId, excludeTransfers));
-    }
-
-    @GetMapping("/top-payees")
-    public ResponseEntity<List<TopPayeeResponse>> getTopPayees(
-            @RequestParam(required = false) String month,
-            @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "5") int limit,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getTopPayees(month, accountId, limit, excludeTransfers));
+            @RequestParam(defaultValue = "true") boolean excludeTransfers,
+            @RequestParam(defaultValue = "true") boolean excludeInvestments) {
+        return ResponseEntity.ok(dashboardService.getSummary(month, accountId, excludeTransfers, excludeInvestments));
     }
 
     @GetMapping("/monthly-trend")
     public ResponseEntity<List<MonthlyTrendResponse>> getMonthlyTrend(
             @RequestParam(defaultValue = "6") int months,
             @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getMonthlyTrend(months, accountId, excludeTransfers));
-    }
-
-    @GetMapping("/spend-by-account")
-    public ResponseEntity<List<AccountSpendResponse>> getSpendByAccount(
-            @RequestParam(required = false) String month,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getSpendByAccount(month, excludeTransfers));
+            @RequestParam(defaultValue = "true") boolean excludeTransfers,
+            @RequestParam(defaultValue = "true") boolean excludeInvestments) {
+        return ResponseEntity.ok(dashboardService.getMonthlyTrend(months, accountId, excludeTransfers, excludeInvestments));
     }
 
     @GetMapping("/insights")
     public ResponseEntity<PersonalInsightsResponse> getPersonalInsights(
             @RequestParam(required = false) String month,
             @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "true") boolean excludeTransfers) {
-        return ResponseEntity.ok(dashboardService.getPersonalInsights(month, accountId, excludeTransfers));
+            @RequestParam(defaultValue = "true") boolean excludeTransfers,
+            @RequestParam(defaultValue = "true") boolean excludeInvestments) {
+        return ResponseEntity.ok(dashboardService.getPersonalInsights(month, accountId, excludeTransfers, excludeInvestments));
     }
 }

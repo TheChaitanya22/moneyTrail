@@ -18,6 +18,9 @@ public class PersonalInsightsResponse {
 
     private String month;
     private BigDecimal totalSpent;
+    private BigDecimal grossSpent;
+    private BigDecimal reimbursedTotal;
+    private BigDecimal pendingSplitTotal;
     private BigDecimal dailyAverage;
     private BigDecimal deltaVsLastMonth;
     private int activeDaysCount;
@@ -27,12 +30,33 @@ public class PersonalInsightsResponse {
     private BigDecimal microSpendTotal;
     private BigDecimal weekendAvgDaily;
     private BigDecimal weekdayAvgDaily;
+    private int uncategorizedCount;
+
+    // Investments & Trading Cashflow (kept separate from Living Expenses & Salary)
+    private UUID investmentsCategoryId;
+    private BigDecimal investedOut;
+    private BigDecimal investmentWithdrawn;
+    private BigDecimal netInvested;
 
     private List<CategoryBreakdownItem> categoryBreakdown;
+    private List<CumulativeDayItem> cumulativeSeries;
     private List<CalendarDayItem> calendarDays;
     private List<WeekdayStatItem> weekdayStats;
     private List<TicketTierItem> ticketTiers;
     private List<RepeatHabitItem> repeatHabits;
+    private List<ModeSpendResponse> modeBreakdown;
+    private List<AccountSpendResponse> accountBreakdown;
+    private List<TopPayeeResponse> topPayees;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class CumulativeDayItem {
+        private int day;
+        private BigDecimal currentCumulative;
+        private BigDecimal previousCumulative;
+    }
 
     @Data
     @Builder
@@ -71,6 +95,7 @@ public class PersonalInsightsResponse {
         private LocalDate date;
         private BigDecimal amount;
         private int transactionCount;
+        private boolean hasCoverage;
     }
 
     @Data

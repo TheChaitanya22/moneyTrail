@@ -7,17 +7,9 @@ public interface DashboardService {
 
     List<String> getAvailableMonths();
 
-    DashboardSummaryResponse getSummary(String monthStr, UUID accountId, boolean excludeTransfers);
+    DashboardSummaryResponse getSummary(String monthStr, UUID accountId, boolean excludeTransfers, boolean excludeInvestments);
 
-    List<CategorySpendResponse> getSpendByCategory(String monthStr, UUID accountId, boolean excludeTransfers);
+    List<MonthlyTrendResponse> getMonthlyTrend(int months, UUID accountId, boolean excludeTransfers, boolean excludeInvestments);
 
-    List<ModeSpendResponse> getSpendByMode(String monthStr, UUID accountId, boolean excludeTransfers);
-
-    List<TopPayeeResponse> getTopPayees(String monthStr, UUID accountId, int limit, boolean excludeTransfers);
-
-    List<MonthlyTrendResponse> getMonthlyTrend(int months, UUID accountId, boolean excludeTransfers);
-
-    List<AccountSpendResponse> getSpendByAccount(String monthStr, boolean excludeTransfers);
-
-    PersonalInsightsResponse getPersonalInsights(String monthStr, UUID accountId, boolean excludeTransfers);
+    PersonalInsightsResponse getPersonalInsights(String monthStr, UUID accountId, boolean excludeTransfers, boolean excludeInvestments);
 }

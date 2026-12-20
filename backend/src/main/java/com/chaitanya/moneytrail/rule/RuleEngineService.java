@@ -9,7 +9,11 @@ import java.util.UUID;
 
 public interface RuleEngineService {
 
-    record CategorizationResult(Category category, String friendlyPayeeLabel, UUID matchedRuleId) {}
+    record CategorizationResult(Category category, String friendlyPayeeLabel, UUID matchedRuleId, boolean markAsReimbursement) {
+        public CategorizationResult(Category category, String friendlyPayeeLabel, UUID matchedRuleId) {
+            this(category, friendlyPayeeLabel, matchedRuleId, false);
+        }
+    }
 
     List<CategorizationRuleResponse> getAllRules();
 
@@ -19,9 +23,15 @@ public interface RuleEngineService {
 
     void deleteRule(UUID id);
 
+    RulePreviewResponse previewRule(CategorizationRuleRequest request);
+
     Optional<CategorizationResult> evaluateTransaction(Transaction transaction, List<CategorizationRule> activeRules);
 
     int applyRuleRetroactively(UUID ruleId);
 
+    int applyRuleRetroactively(UUID ruleId, boolean includeCategorized);
+
     int applyAllRulesRetroactively();
+
+    int applyAllRulesRetroactively(boolean includeCategorized);
 }

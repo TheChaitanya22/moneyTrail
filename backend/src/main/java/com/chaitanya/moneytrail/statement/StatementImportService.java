@@ -12,4 +12,8 @@ public interface StatementImportService {
     ImportPreviewResponse previewImport(UUID accountId, MultipartFile file, AccountMappingRequest mapping) throws Exception;
 
     ImportConfirmResponse confirmImport(UUID accountId, MultipartFile file, AccountMappingRequest mapping) throws Exception;
+
+    List<ImportBatchResponse> getImportBatches(UUID accountId);
+
+    UndoBatchResponse undoImportBatch(UUID batchId);
 }

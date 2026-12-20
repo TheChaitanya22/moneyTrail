@@ -62,25 +62,34 @@ public class StatementParserService {
     // =========================================================================
 
     private List<String> inspectCsvHeaders(MultipartFile file) throws Exception {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                line = line.trim();
-                // Find a row that looks like a header (contains 'date' or 'amount' or 'remarks' or 'narration')
-                String lower = line.toLowerCase();
-                if ((lower.contains("date") && (lower.contains("remarks") || lower.contains("description") || lower.contains("amount")))) {
-                    CSVParser parser = CSVParser.parse(line, CSVFormat.DEFAULT);
-                    List<String> headers = new ArrayList<>();
-                    for (CSVRecord record : parser) {
-                        for (String val : record) {
-                            if (val != null && !val.isBlank()) {
-                                headers.add(val.trim());
-                            }
+        CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setIgnoreEmptyLines(true)
+                .setAllowMissingColumnNames(true)
+                .build();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
+             CSVParser parser = format.parse(reader)) {
+            for (CSVRecord record : parser) {
+                List<String> headers = new ArrayList<>();
+                boolean hasDateCol = false;
+                boolean hasDescOrAmountCol = false;
+                for (String val : record) {
+                    String trimmed = val != null ? val.trim() : "";
+                    if (!trimmed.isEmpty()) {
+                        headers.add(trimmed);
+                        String lower = trimmed.toLowerCase();
+                        if (lower.contains("date")) {
+                            hasDateCol = true;
+                        }
+                        if (lower.contains("remarks") || lower.contains("description")
+                                || lower.contains("withdrawal") || lower.contains("deposit")
+                                || lower.contains("amount")) {
+                            hasDescOrAmountCol = true;
                         }
                     }
-                    if (!headers.isEmpty()) {
-                        return headers;
-                    }
+                }
+                if (hasDateCol && hasDescOrAmountCol && headers.size() >= 3) {
+                    return headers;
                 }
             }
         }
@@ -90,35 +99,26 @@ public class StatementParserService {
     private List<RawParsedRow> parseCsv(MultipartFile file, AccountMappingRequest mapping) throws Exception {
         List<RawParsedRow> rows = new ArrayList<>();
         DateTimeFormatter formatter = resolveDateFormatter(mapping.getDateFormat());
+        CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setIgnoreEmptyLines(true)
+                .setAllowMissingColumnNames(true)
+                .build();
 
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
+        // Stream directly into Commons CSV so quoted multiline remarks stay intact as a single row
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
+             CSVParser parser = format.parse(reader)) {
             boolean headerFound = false;
             Map<String, Integer> headerIndexMap = new HashMap<>();
-            int lineNumber = 0;
 
-            while ((line = reader.readLine()) != null) {
-                lineNumber++;
-                line = line.trim();
-
-                if (line.isEmpty() || line.startsWith(",,,,")) {
-                    continue;
-                }
-                if (line.contains("Legends Used in Account Statement")) {
+            for (CSVRecord record : parser) {
+                if (isFooterCsvRecord(record)) {
                     if (headerFound) {
-                        // Reached the footer legends
                         break;
                     }
                     continue;
                 }
 
-                CSVParser parser = CSVParser.parse(line, CSVFormat.DEFAULT);
-                List<CSVRecord> records = parser.getRecords();
-                if (records.isEmpty()) continue;
-                CSVRecord record = records.get(0);
-
                 if (!headerFound) {
-                    // Check if this record is the header row
                     if (isHeaderRecord(record, mapping)) {
                         headerFound = true;
                         for (int i = 0; i < record.size(); i++) {
@@ -131,14 +131,25 @@ public class StatementParserService {
                     continue;
                 }
 
-                // We are inside data rows!
-                RawParsedRow parsedRow = extractRow(record, headerIndexMap, mapping, formatter, lineNumber);
+                RawParsedRow parsedRow = extractRow(record, headerIndexMap, mapping, formatter, (int) record.getRecordNumber());
                 if (parsedRow != null) {
                     rows.add(parsedRow);
                 }
             }
         }
         return rows;
+    }
+
+    private boolean isFooterCsvRecord(CSVRecord record) {
+        for (String cell : record) {
+            if (cell != null) {
+                String trimmed = cell.trim();
+                if (trimmed.contains("Legends Used in Account Statement") || trimmed.startsWith("Legends Used")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // =========================================================================

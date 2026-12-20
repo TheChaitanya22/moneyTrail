@@ -34,29 +34,6 @@ public class IciciUpiParser implements UpiNarrationParser {
 
     @Override
     public Optional<ParsedUpiInfo> parse(String rawDescription) {
-        // TODO (Mentorship Task 2.2):
-        // Implement the ICICI narration parsing logic here!
-        //
-        // Step 1: Check if rawDescription is null or doesn't start with "UPI/" (ignore whitespace/case).
-        //         If invalid, return Optional.empty().
-        //
-        // Step 2: Split rawDescription by delimiter "/".
-        //         Notice: in ICICI narrations there are typically at least 6 or 7 parts.
-        //         Check if parts.length >= 6.
-        //
-        // Step 3: Extract and trim each component:
-        //         - payeeName = parts[1].trim()
-        //         - payeeVpa  = parts[2].trim()
-        //         - userRemark = parts[3].trim() (if "NO REMARK" or equals "UPI", you can normalize to null or keep it)
-        //         - beneficiaryBank = parts[4].trim()
-        //         - upiRefNumber = parts[5].trim()
-        //         - internalOrderRef = (parts.length > 6) ? parts[6].trim() : null
-        //
-        // Step 4: Build and return Optional.of(ParsedUpiInfo.builder()...build()).
-        //
-        // Tip: You can implement this using String.split("/") or a java.util.regex.Pattern.
-        // Try implementing it below, and run the unit test: IciciUpiParserTest!
-
         if (rawDescription == null || !rawDescription.trim().toUpperCase().startsWith("UPI/")) {
             return Optional.empty();
         }

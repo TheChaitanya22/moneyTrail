@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, ReceiptText, ChevronLeft, ChevronRight,
-  Edit2, Check, X, Copy, Eye, Layers
+  Edit2, Check, X, Copy, Eye, Layers, Users, ListFilter
 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { Account, Category, PaymentMode, Transaction, TransactionDirection } from '../types';
 import { formatINR, formatDate } from '../utils/formatters';
+import { PageTransition } from '../components/ui/PageTransition';
+import { CategorySelectOptions } from '../components/CategorySelectOptions';
 
 interface PaginatedTransactions {
   content: Transaction[];
@@ -18,19 +21,45 @@ interface PaginatedTransactions {
 }
 
 export const TransactionsPage: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [searchInput, setSearchInput] = useState(() => searchParams.get('search') || '');
   const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('search') || '');
-  const [selectedAccountId, setSelectedAccountId] = useState('');
+  const [selectedAccountId, setSelectedAccountId] = useState(() => searchParams.get('accountId') || '');
   const [selectedCategoryId, setSelectedCategoryId] = useState(() => searchParams.get('categoryId') || '');
+  const [selectedBatchId, setSelectedBatchId] = useState(() => searchParams.get('importBatchId') || '');
   const [selectedMode, setSelectedMode] = useState<PaymentMode | ''>(() => (searchParams.get('paymentMode') as PaymentMode) || '');
   const [selectedDirection, setSelectedDirection] = useState<TransactionDirection | ''>('');
   const [needsLabelingOnly, setNeedsLabelingOnly] = useState(false);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(() => searchParams.get('startDate') || '');
+  const [endDate, setEndDate] = useState(() => searchParams.get('endDate') || '');
   const [page, setPage] = useState(0);
+  const [txnError, setTxnError] = useState<string | null>(null);
+
+  const [personalShareInput, setPersonalShareInput] = useState('');
+  const [linkDebitId, setLinkDebitId] = useState('');
+
+  // Keep local filter state in sync when navigating between drill-down links while mounted
+  useEffect(() => {
+    const qSearch = searchParams.get('search') || '';
+    const qAcc = searchParams.get('accountId') || '';
+    const qCat = searchParams.get('categoryId') || '';
+    const qBatch = searchParams.get('importBatchId') || '';
+    const qMode = (searchParams.get('paymentMode') as PaymentMode) || '';
+    const qStart = searchParams.get('startDate') || '';
+    const qEnd = searchParams.get('endDate') || '';
+    setSearchInput(qSearch);
+    setDebouncedSearch(qSearch);
+    setSelectedAccountId(qAcc);
+    setSelectedCategoryId(qCat);
+    setSelectedBatchId(qBatch);
+    setSelectedMode(qMode);
+    setStartDate(qStart);
+    setEndDate(qEnd);
+    setPage(0);
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -60,15 +89,6 @@ export const TransactionsPage: React.FC = () => {
     queryFn: () => apiFetch<Category[]>('/categories'),
   });
 
-  const parentCategories = categories.filter((c) => !c.parentId);
-  const childrenByParent = categories.reduce<Record<string, Category[]>>((acc, c) => {
-    if (c.parentId) {
-      acc[c.parentId] = acc[c.parentId] || [];
-      acc[c.parentId].push(c);
-    }
-    return acc;
-  }, {});
-
   const { data: pagedData, isLoading } = useQuery({
     queryKey: [
       'transactions',
@@ -76,6 +96,7 @@ export const TransactionsPage: React.FC = () => {
       debouncedSearch,
       selectedAccountId,
       selectedCategoryId,
+      selectedBatchId,
       selectedMode,
       selectedDirection,
       needsLabelingOnly,
@@ -91,6 +112,7 @@ export const TransactionsPage: React.FC = () => {
       if (debouncedSearch) params.set('search', debouncedSearch);
       if (selectedAccountId) params.set('accountId', selectedAccountId);
       if (selectedCategoryId) params.set('categoryId', selectedCategoryId);
+      if (selectedBatchId) params.set('importBatchId', selectedBatchId);
       if (selectedMode) params.set('paymentMode', selectedMode);
       if (selectedDirection) params.set('direction', selectedDirection);
       if (needsLabelingOnly) params.set('needsLabeling', 'true');
@@ -101,32 +123,55 @@ export const TransactionsPage: React.FC = () => {
     },
   });
 
+  // Fetch recent debits so CREDITS can be linked to an original split expense in 1 click
+  const { data: recentDebitsData } = useQuery({
+    queryKey: ['transactions', 'recent-debits-for-split'],
+    queryFn: () => apiFetch<PaginatedTransactions>('/transactions?direction=DEBIT&size=40&sort=transactionDate,desc'),
+    enabled: Boolean(inspectedTxn && inspectedTxn.direction === 'CREDIT'),
+  });
+
+  const openInspector = (t: Transaction) => {
+    setInspectedTxn(t);
+    setCopiedRrn(false);
+    setPersonalShareInput(
+      t.personalShareAmount !== undefined && t.personalShareAmount !== null
+        ? String(t.personalShareAmount)
+        : ''
+    );
+    setLinkDebitId(t.reimbursesTransactionId || '');
+  };
+
   const updateMutation = useMutation({
-    mutationFn: async ({
-      id,
-      categoryId,
-      payeeName,
-      userNotes,
-    }: {
+    mutationFn: async (payload: {
       id: string;
       categoryId?: string;
       payeeName?: string;
       userNotes?: string;
+      personalShareAmount?: number;
+      clearPersonalShare?: boolean;
+      isReimbursement?: boolean;
+      reimbursesTransactionId?: string;
+      clearReimbursesLink?: boolean;
     }) => {
+      const { id, ...body } = payload;
       return apiFetch<Transaction>(`/transactions/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ categoryId, payeeName, userNotes }),
+        body: JSON.stringify(body),
       });
     },
     onSuccess: (updated) => {
+      setTxnError(null);
       setEditingCatTxnId(null);
       setEditingNoteId(null);
       if (inspectedTxn && updated && updated.id === inspectedTxn.id) {
-        setInspectedTxn(updated);
+        openInspector(updated);
       }
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['labeling-queue'] });
+    },
+    onError: (err: Error) => {
+      setTxnError(err.message || 'Failed to update transaction.');
     },
   });
 
@@ -142,33 +187,17 @@ export const TransactionsPage: React.FC = () => {
       });
     },
     onSuccess: () => {
+      setTxnError(null);
       setSelectedIds([]);
       setBulkCategoryId('');
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['labeling-queue'] });
     },
+    onError: (err: Error) => {
+      setTxnError(err.message || 'Bulk categorize failed.');
+    },
   });
-
-  const renderCategoryOptions = (placeholder: string) => (
-    <>
-      <option value="">{placeholder}</option>
-      {parentCategories.map((p) => {
-        const subs = childrenByParent[p.id] || [];
-        if (subs.length === 0) {
-          return <option key={p.id} value={p.id}>{p.name}</option>;
-        }
-        return (
-          <optgroup key={p.id} label={p.name}>
-            <option value={p.id}>{p.name} (General)</option>
-            {subs.map((s) => (
-              <option key={s.id} value={s.id}>&nbsp;&nbsp;{s.name}</option>
-            ))}
-          </optgroup>
-        );
-      })}
-    </>
-  );
 
   const transactions = pagedData?.content || [];
   const totalPages = pagedData?.totalPages || 1;
@@ -184,7 +213,7 @@ export const TransactionsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <PageTransition className="space-y-5">
       <div>
         <div className="text-xs uppercase tracking-wider" style={{ color: 'var(--mt-muted)' }}>
           {totalElements} records
@@ -195,10 +224,17 @@ export const TransactionsPage: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div
-        className="rounded-xl border p-4 space-y-3"
-        style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
-      >
+      {txnError && (
+        <div
+          className="px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between"
+          style={{ backgroundColor: 'var(--mt-warn-soft)', borderColor: 'var(--mt-warn)', color: 'var(--mt-warn)' }}
+        >
+          <span>{txnError}</span>
+          <button onClick={() => setTxnError(null)} className="underline cursor-pointer">Dismiss</button>
+        </div>
+      )}
+
+      <div className="mt-card rounded-2xl p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           <div className="lg:col-span-2 relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--mt-muted)' }} />
@@ -236,7 +272,7 @@ export const TransactionsPage: React.FC = () => {
             className="w-full rounded-lg border px-3 py-1.5 text-xs focus:outline-none"
             style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
           >
-            {renderCategoryOptions('All Categories')}
+            <CategorySelectOptions categories={categories} placeholder="All Categories" />
           </select>
 
           <select
@@ -265,7 +301,7 @@ export const TransactionsPage: React.FC = () => {
                 <button
                   key={dir}
                   onClick={() => { setSelectedDirection(dir); setPage(0); }}
-                  className="px-2.5 py-1 rounded-md font-medium border cursor-pointer transition-colors"
+                  className="px-2.5 py-1 rounded-md font-medium border cursor-pointer mt-press"
                   style={{
                     backgroundColor: active ? 'var(--mt-accent)' : 'transparent',
                     color: active ? 'var(--mt-accent-fg)' : 'var(--mt-muted)',
@@ -279,7 +315,7 @@ export const TransactionsPage: React.FC = () => {
 
             <button
               onClick={() => { setNeedsLabelingOnly((v) => !v); setPage(0); }}
-              className="ml-1 px-2.5 py-1 rounded-md font-medium border cursor-pointer transition-colors"
+              className="ml-1 px-2.5 py-1 rounded-md font-medium border cursor-pointer mt-press"
               style={{
                 backgroundColor: needsLabelingOnly ? 'var(--mt-amber-soft)' : 'transparent',
                 color: needsLabelingOnly ? 'var(--mt-amber)' : 'var(--mt-muted)',
@@ -288,6 +324,27 @@ export const TransactionsPage: React.FC = () => {
             >
               Uncategorized Only
             </button>
+
+            {selectedBatchId && (
+              <button
+                onClick={() => {
+                  setSelectedBatchId('');
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('importBatchId');
+                  setSearchParams(next);
+                  setPage(0);
+                }}
+                className="ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium border cursor-pointer mt-press"
+                style={{
+                  backgroundColor: 'var(--mt-blue-soft)',
+                  color: 'var(--mt-blue)',
+                  borderColor: 'var(--mt-border)',
+                }}
+              >
+                <span>Filtered by Import Batch</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -310,49 +367,52 @@ export const TransactionsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Bulk Categorize Bar */}
-      {selectedIds.length > 0 && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs"
-          style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border-strong)' }}
-        >
-          <div className="flex items-center gap-2 font-medium">
-            <Layers className="w-4 h-4" />
-            <span>{selectedIds.length} selected</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={bulkCategoryId}
-              onChange={(e) => setBulkCategoryId(e.target.value)}
-              className="rounded-lg border px-3 py-1.5 text-xs"
-              style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
-            >
-              {renderCategoryOptions('Assign category...')}
-            </select>
-            <button
-              disabled={!bulkCategoryId || bulkMutation.isPending}
-              onClick={() => bulkMutation.mutate()}
-              className="px-3.5 py-1.5 rounded-lg font-medium disabled:opacity-40 cursor-pointer"
-              style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
-            >
-              Apply
-            </button>
-            <button
-              onClick={() => setSelectedIds([])}
-              className="px-2 py-1.5 cursor-pointer"
-              style={{ color: 'var(--mt-muted)' }}
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Animated Bulk Categorize Bar */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs"
+            style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border-strong)', boxShadow: 'var(--mt-shadow-card)' }}
+          >
+            <div className="flex items-center gap-2 font-medium">
+              <Layers className="w-4 h-4" />
+              <span>{selectedIds.length} selected</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                value={bulkCategoryId}
+                onChange={(e) => setBulkCategoryId(e.target.value)}
+                className="rounded-lg border px-3 py-1.5 text-xs"
+                style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
+              >
+                <CategorySelectOptions categories={categories} placeholder="Assign category..." />
+              </select>
+              <button
+                disabled={!bulkCategoryId || bulkMutation.isPending}
+                onClick={() => bulkMutation.mutate()}
+                className="px-3.5 py-1.5 rounded-lg font-medium disabled:opacity-40 cursor-pointer mt-press"
+                style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
+              >
+                Apply
+              </button>
+              <button
+                onClick={() => setSelectedIds([])}
+                className="px-2 py-1.5 cursor-pointer"
+                style={{ color: 'var(--mt-muted)' }}
+              >
+                Clear
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Table */}
-      <div
-        className="rounded-xl border overflow-hidden"
-        style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
-      >
+      <div className="mt-card rounded-2xl overflow-hidden">
         {isLoading ? (
           <div className="py-16 text-center text-xs" style={{ color: 'var(--mt-muted)' }}>Loading ledger...</div>
         ) : transactions.length === 0 ? (
@@ -386,7 +446,11 @@ export const TransactionsPage: React.FC = () => {
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--mt-border)' }}>
                 {transactions.map((t) => (
-                  <tr key={t.id} style={{ borderColor: 'var(--mt-border)' }}>
+                  <tr
+                    key={t.id}
+                    className="transition-colors hover:bg-[var(--mt-surface-hover)]"
+                    style={{ borderColor: 'var(--mt-border)' }}
+                  >
                     <td className="py-3 px-3">
                       <input
                         type="checkbox"
@@ -425,7 +489,7 @@ export const TransactionsPage: React.FC = () => {
                             style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border-strong)', color: 'var(--mt-text)' }}
                             autoFocus
                           >
-                            {renderCategoryOptions('Select...')}
+                            <CategorySelectOptions categories={categories} placeholder="Select..." />
                           </select>
                           <button onClick={() => setEditingCatTxnId(null)} className="p-1 cursor-pointer" style={{ color: 'var(--mt-muted)' }}>
                             <X className="w-3.5 h-3.5" />
@@ -434,7 +498,7 @@ export const TransactionsPage: React.FC = () => {
                       ) : (
                         <button
                           onClick={() => setEditingCatTxnId(t.id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs cursor-pointer mt-press"
                           style={{
                             borderColor: 'var(--mt-border)',
                             backgroundColor: 'var(--mt-surface-soft)',
@@ -495,15 +559,29 @@ export const TransactionsPage: React.FC = () => {
                       className="py-3 px-4 text-right font-medium font-mono-num whitespace-nowrap"
                       style={{ color: t.direction === 'CREDIT' ? 'var(--mt-good)' : 'var(--mt-text)' }}
                     >
-                      {t.direction === 'CREDIT' ? '+' : '-'} {formatINR(t.amount)}
+                      <div>
+                        {t.direction === 'CREDIT' ? '+' : '-'} {formatINR(t.amount)}
+                      </div>
+                      {t.direction === 'DEBIT' &&
+                        ((t.reimbursedAmount && t.reimbursedAmount > 0) ||
+                          (t.personalShareAmount !== undefined && t.personalShareAmount !== null)) && (
+                        <div className="text-[11px] font-normal mt-0.5" style={{ color: 'var(--mt-good)' }}>
+                          My share {formatINR(t.effectiveAmount ?? t.amount)}
+                        </div>
+                      )}
+                      {t.direction === 'CREDIT' && t.isReimbursement && (
+                        <div className="text-[11px] font-normal mt-0.5" style={{ color: 'var(--mt-blue)' }}>
+                          {t.reimbursesPayeeName ? `Split: ${t.reimbursesPayeeName}` : 'Reimbursement'}
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3 px-2 text-center">
                       <button
-                        onClick={() => { setInspectedTxn(t); setCopiedRrn(false); }}
-                        className="p-1 cursor-pointer"
+                        onClick={() => openInspector(t)}
+                        className="p-1 cursor-pointer mt-press"
                         style={{ color: 'var(--mt-muted)' }}
-                        title="Inspect raw ICICI details"
+                        title="Inspect raw ICICI details & splits"
                       >
                         <Eye className="w-3.5 h-3.5" />
                       </button>
@@ -527,7 +605,7 @@ export const TransactionsPage: React.FC = () => {
               <button
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer mt-press"
                 style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Prev
@@ -535,7 +613,7 @@ export const TransactionsPage: React.FC = () => {
               <button
                 disabled={page >= totalPages - 1}
                 onClick={() => setPage((p) => p + 1)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer mt-press"
                 style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
               >
                 Next <ChevronRight className="w-3.5 h-3.5" />
@@ -545,99 +623,290 @@ export const TransactionsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Slide-Over Transaction Detail Drawer */}
-      {inspectedTxn && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50">
-          <div
-            className="w-full max-w-md h-full p-6 overflow-y-auto space-y-5 border-l"
-            style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+      {/* Animated Slide-Over Transaction Detail Drawer */}
+      <AnimatePresence>
+        {inspectedTxn && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setInspectedTxn(null)}
+            className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
           >
-            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--mt-border)' }}>
-              <h3 className="font-heading text-lg font-semibold">Transaction Details</h3>
-              <button onClick={() => setInspectedTxn(null)} className="p-1 cursor-pointer" style={{ color: 'var(--mt-muted)' }}>
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div
-              className="p-4 rounded-xl border flex items-center justify-between"
-              style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)' }}
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md h-full p-6 overflow-y-auto space-y-5 border-l"
+              style={{
+                backgroundColor: 'var(--mt-surface)',
+                borderColor: 'var(--mt-border)',
+                boxShadow: 'var(--mt-shadow-float)',
+              }}
             >
-              <div>
-                <div className="text-xs" style={{ color: 'var(--mt-muted)' }}>{formatDate(inspectedTxn.transactionDate)}</div>
-                <div className="font-semibold text-sm mt-0.5">{inspectedTxn.payeeName || 'Unknown Payee'}</div>
+              <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--mt-border)' }}>
+                <h3 className="font-heading text-lg font-semibold">Transaction Details</h3>
+                <button onClick={() => setInspectedTxn(null)} className="p-1 cursor-pointer mt-press" style={{ color: 'var(--mt-muted)' }}>
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+
               <div
-                className="text-xl font-semibold font-mono-num"
-                style={{ color: inspectedTxn.direction === 'CREDIT' ? 'var(--mt-good)' : 'var(--mt-text)' }}
+                className="p-4 rounded-xl border flex items-center justify-between"
+                style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)' }}
               >
-                {inspectedTxn.direction === 'CREDIT' ? '+' : '-'} {formatINR(inspectedTxn.amount)}
-              </div>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <div className="mb-1" style={{ color: 'var(--mt-muted)' }}>Raw Bank Narration</div>
+                <div>
+                  <div className="text-xs" style={{ color: 'var(--mt-muted)' }}>{formatDate(inspectedTxn.transactionDate)}</div>
+                  <div className="font-semibold text-sm mt-0.5">{inspectedTxn.payeeName || 'Unknown Payee'}</div>
+                </div>
                 <div
-                  className="p-3 rounded-lg border font-mono text-[11px] break-all"
-                  style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}
+                  className="text-xl font-semibold font-mono-num"
+                  style={{ color: inspectedTxn.direction === 'CREDIT' ? 'var(--mt-good)' : 'var(--mt-text)' }}
                 >
-                  {inspectedTxn.rawDescription}
+                  {inspectedTxn.direction === 'CREDIT' ? '+' : '-'} {formatINR(inspectedTxn.amount)}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
-                  <div style={{ color: 'var(--mt-muted)' }}>Account</div>
-                  <div className="font-medium mt-0.5">{inspectedTxn.accountName || 'ICICI Account'}</div>
-                </div>
-                <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
-                  <div style={{ color: 'var(--mt-muted)' }}>Mode</div>
-                  <div className="font-mono mt-0.5">{inspectedTxn.paymentMode}</div>
-                </div>
-              </div>
-
-              {inspectedTxn.payeeVpa && (
-                <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
-                  <div style={{ color: 'var(--mt-muted)' }}>UPI VPA</div>
-                  <div className="font-mono mt-0.5">{inspectedTxn.payeeVpa}</div>
-                </div>
-              )}
-
-              {inspectedTxn.upiRefNumber && (
-                <div
-                  className="p-3 rounded-lg border flex items-center justify-between"
-                  style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}
-                >
-                  <div>
-                    <div style={{ color: 'var(--mt-muted)' }}>12-Digit UPI RRN</div>
-                    <div className="font-mono mt-0.5">{inspectedTxn.upiRefNumber}</div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(inspectedTxn.upiRefNumber || '');
-                      setCopiedRrn(true);
-                      setTimeout(() => setCopiedRrn(false), 1500);
-                    }}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded border cursor-pointer"
-                    style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+              <div className="space-y-3 text-xs">
+                <div>
+                  <div className="mb-1" style={{ color: 'var(--mt-muted)' }}>Raw Bank Narration</div>
+                  <div
+                    className="p-3 rounded-lg border font-mono text-[11px] break-all"
+                    style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}
                   >
-                    <Copy className="w-3 h-3" />
-                    {copiedRrn ? 'Copied' : 'Copy'}
-                  </button>
+                    {inspectedTxn.rawDescription}
+                  </div>
                 </div>
-              )}
 
-              {inspectedTxn.balanceAfter !== undefined && inspectedTxn.balanceAfter !== null && (
-                <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
-                  <div style={{ color: 'var(--mt-muted)' }}>Balance After</div>
-                  <div className="font-mono-num mt-0.5">{formatINR(inspectedTxn.balanceAfter)}</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
+                    <div style={{ color: 'var(--mt-muted)' }}>Account</div>
+                    <div className="font-medium mt-0.5">{inspectedTxn.accountName || 'ICICI Account'}</div>
+                  </div>
+                  <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
+                    <div style={{ color: 'var(--mt-muted)' }}>Mode</div>
+                    <div className="font-mono mt-0.5">{inspectedTxn.paymentMode}</div>
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+
+                {inspectedTxn.payeeVpa && (
+                  <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
+                    <div style={{ color: 'var(--mt-muted)' }}>UPI VPA</div>
+                    <div className="font-mono mt-0.5">{inspectedTxn.payeeVpa}</div>
+                  </div>
+                )}
+
+                {inspectedTxn.upiRefNumber && (
+                  <div
+                    className="p-3 rounded-lg border flex items-center justify-between"
+                    style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}
+                  >
+                    <div>
+                      <div style={{ color: 'var(--mt-muted)' }}>12-Digit UPI RRN</div>
+                      <div className="font-mono mt-0.5">{inspectedTxn.upiRefNumber}</div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(inspectedTxn.upiRefNumber || '');
+                        setCopiedRrn(true);
+                        setTimeout(() => setCopiedRrn(false), 1500);
+                      }}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded border cursor-pointer mt-press"
+                      style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+                    >
+                      <Copy className="w-3 h-3" />
+                      {copiedRrn ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                )}
+
+                {inspectedTxn.balanceAfter !== undefined && inspectedTxn.balanceAfter !== null && (
+                  <div className="p-3 rounded-lg border" style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)' }}>
+                    <div style={{ color: 'var(--mt-muted)' }}>Balance After</div>
+                    <div className="font-mono-num mt-0.5">{formatINR(inspectedTxn.balanceAfter)}</div>
+                  </div>
+                )}
+
+                {/* Friend Splits & Reimbursements */}
+                <div
+                  className="p-4 rounded-xl border space-y-3"
+                  style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)' }}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <Users className="w-3.5 h-3.5" style={{ color: 'var(--mt-muted)' }} />
+                      <span>
+                        {inspectedTxn.direction === 'DEBIT'
+                          ? 'Friend Split / My Share'
+                          : 'Reimbursement / Payback'}
+                      </span>
+                    </div>
+                    {inspectedTxn.direction === 'DEBIT' && (
+                      <span className="font-mono-num" style={{ color: 'var(--mt-good)' }}>
+                        Net You: {formatINR(inspectedTxn.effectiveAmount ?? inspectedTxn.amount)}
+                      </span>
+                    )}
+                  </div>
+
+                  {inspectedTxn.direction === 'DEBIT' ? (
+                    <div className="space-y-2.5">
+                      {(inspectedTxn.reimbursedAmount || 0) > 0 && (
+                        <div className="text-[11px]" style={{ color: 'var(--mt-good)' }}>
+                          Linked friend paybacks: <strong>{formatINR(inspectedTxn.reimbursedAmount || 0)}</strong>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[2, 3, 4].map((ways) => {
+                          const share = Math.round((inspectedTxn.amount / ways) * 100) / 100;
+                          return (
+                            <button
+                              key={ways}
+                              type="button"
+                              onClick={() => {
+                                setPersonalShareInput(String(share));
+                                updateMutation.mutate({ id: inspectedTxn.id, personalShareAmount: share });
+                              }}
+                              className="px-2.5 py-1 rounded-md border font-medium cursor-pointer mt-press"
+                              style={{ backgroundColor: 'var(--mt-surface)', borderColor: 'var(--mt-border)' }}
+                            >
+                              Split {ways}&times; ({formatINR(share)})
+                            </button>
+                          );
+                        })}
+                        {inspectedTxn.personalShareAmount !== undefined && inspectedTxn.personalShareAmount !== null && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPersonalShareInput('');
+                              updateMutation.mutate({ id: inspectedTxn.id, clearPersonalShare: true });
+                            }}
+                            className="px-2 py-1 rounded-md cursor-pointer"
+                            style={{ color: 'var(--mt-muted)' }}
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          placeholder="Custom my share (₹)"
+                          value={personalShareInput}
+                          onChange={(e) => setPersonalShareInput(e.target.value)}
+                          className="flex-1 rounded-lg border px-2.5 py-1.5 text-xs"
+                          style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
+                        />
+                        <button
+                          type="button"
+                          disabled={personalShareInput === '' || updateMutation.isPending}
+                          onClick={() =>
+                            updateMutation.mutate({
+                              id: inspectedTxn.id,
+                              personalShareAmount: Number(personalShareInput),
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-40 cursor-pointer mt-press"
+                          style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
+                        >
+                          Save Share
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(inspectedTxn.isReimbursement)}
+                          onChange={(e) =>
+                            updateMutation.mutate({
+                              id: inspectedTxn.id,
+                              isReimbursement: e.target.checked,
+                              ...(e.target.checked ? {} : { clearReimbursesLink: true }),
+                            })
+                          }
+                          className="accent-current"
+                        />
+                        <span>Count as Friend Payback / Reimbursement (exclude from Income)</span>
+                      </label>
+
+                      <div>
+                        <label className="block mb-1" style={{ color: 'var(--mt-muted)' }}>
+                          Link to Original Expense (Optional)
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={linkDebitId}
+                            onChange={(e) => setLinkDebitId(e.target.value)}
+                            className="flex-1 rounded-lg border px-2.5 py-1.5 text-xs"
+                            style={{ backgroundColor: 'var(--mt-bg)', borderColor: 'var(--mt-border)', color: 'var(--mt-text)' }}
+                          >
+                            <option value="">Not linked to specific expense</option>
+                            {inspectedTxn.reimbursesTransactionId &&
+                              !(recentDebitsData?.content || []).some((d) => d.id === inspectedTxn.reimbursesTransactionId) && (
+                                <option value={inspectedTxn.reimbursesTransactionId}>
+                                  {inspectedTxn.reimbursesPayeeName || 'Linked expense'} &middot; {formatINR(inspectedTxn.reimbursesAmount)} ({formatDate(inspectedTxn.reimbursesTransactionDate)})
+                                </option>
+                              )}
+                            {(recentDebitsData?.content || []).map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.payeeName || d.rawDescription.slice(0, 24)} &middot; {formatINR(d.amount)} ({formatDate(d.transactionDate)})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={updateMutation.isPending}
+                            onClick={() =>
+                              updateMutation.mutate({
+                                id: inspectedTxn.id,
+                                reimbursesTransactionId: linkDebitId || undefined,
+                                clearReimbursesLink: !linkDebitId,
+                                isReimbursement: linkDebitId ? true : Boolean(inspectedTxn.isReimbursement),
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer mt-press"
+                            style={{ backgroundColor: 'var(--mt-accent)', color: 'var(--mt-accent-fg)' }}
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Shortcut to Flexible Rule Builder */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = new URLSearchParams({
+                      tab: 'rules',
+                      create: '1',
+                      accountId: inspectedTxn.accountId,
+                      direction: inspectedTxn.direction,
+                      paymentMode: inspectedTxn.paymentMode,
+                    });
+                    if (inspectedTxn.payeeVpa) p.set('vpa', inspectedTxn.payeeVpa);
+                    if (inspectedTxn.payeeName) p.set('payee', inspectedTxn.payeeName);
+                    if (inspectedTxn.userNotes) p.set('note', inspectedTxn.userNotes);
+                    navigate(`/rules?${p.toString()}`);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium cursor-pointer mt-press"
+                  style={{ backgroundColor: 'var(--mt-surface-soft)', borderColor: 'var(--mt-border)' }}
+                >
+                  <ListFilter className="w-3.5 h-3.5" />
+                  <span>Create Auto-Rule from This Transaction</span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </PageTransition>
   );
 };

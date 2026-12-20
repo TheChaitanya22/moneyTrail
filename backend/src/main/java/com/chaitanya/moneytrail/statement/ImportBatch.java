@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -42,6 +43,12 @@ public class ImportBatch {
     @Builder.Default
     @Column(name = "duplicate_rows", nullable = false)
     private int duplicateRows = 0;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
 
     @Column(name = "imported_at", nullable = false, updatable = false)
     private Instant importedAt;

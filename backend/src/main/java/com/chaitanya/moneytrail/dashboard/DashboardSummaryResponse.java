@@ -14,7 +14,11 @@ import java.math.BigDecimal;
 public class DashboardSummaryResponse {
     private String month;
     private BigDecimal totalSpent;
+    private BigDecimal grossSpent;
+    private BigDecimal reimbursedTotal;
+    private BigDecimal pendingSplitTotal;
     private BigDecimal totalReceived;
     private BigDecimal netSavings;
+    private double savingsRate;
     private int totalTransactions;
 }

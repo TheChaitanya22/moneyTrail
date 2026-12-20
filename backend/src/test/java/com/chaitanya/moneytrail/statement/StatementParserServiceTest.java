@@ -185,4 +185,59 @@ class StatementParserServiceTest {
         assertThat(parsed.get(0).amount()).isEqualByComparingTo(new BigDecimal("500.00"));
         assertThat(parsed.get(0).direction()).isEqualTo(TransactionDirection.DEBIT);
     }
+
+    @Test
+    @DisplayName("Parse CSV with quoted multiline remark keeps row intact")
+    void testParseCsvWithQuotedMultilineRemark() throws Exception {
+        String csv = """
+                Transaction Date,Transaction Remarks,Withdrawal Amount(INR),Deposit Amount(INR),Balance(INR)
+                "02,11,2026","UPI/Cafe/cafe@icici/coffee
+                second line note",150.00,,1000.00
+                "03,11,2026","UPI/Store/store@ybl/snacks",200.00,,800.00
+                """;
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "multiline.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)
+        );
+        AccountMappingRequest mapping = AccountMappingRequest.builder()
+                .dateColumn("Transaction Date")
+                .dateFormat("dd,MM,yyyy")
+                .descriptionColumn("Transaction Remarks")
+                .debitColumn("Withdrawal Amount(INR)")
+                .creditColumn("Deposit Amount(INR)")
+                .balanceColumn("Balance(INR)")
+                .hasHeader(true)
+                .build();
+
+        List<StatementParserService.RawParsedRow> rows = parserService.parseStatement(file, mapping);
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).description()).contains("second line note");
+        assertThat(rows.get(0).amount()).isEqualByComparingTo(new BigDecimal("150.00"));
+        assertThat(rows.get(1).balanceAfter()).isEqualByComparingTo(new BigDecimal("800.00"));
+    }
+
+    @Test
+    @DisplayName("Balance reconciliation detects missing transactions in both chronological and reverse order")
+    void testBalanceReconciliationDetectsGaps() {
+        var r1 = new StatementImportServiceImpl.PreparedRow(
+                new StatementParserService.RawParsedRow(1, LocalDate.of(2026, 11, 1), "Row 1", new BigDecimal("100.00"), TransactionDirection.DEBIT, new BigDecimal("1000.00")),
+                null, null, null, null, null, "h1", false
+        );
+        var r2 = new StatementImportServiceImpl.PreparedRow(
+                new StatementParserService.RawParsedRow(2, LocalDate.of(2026, 11, 2), "Row 2", new BigDecimal("200.00"), TransactionDirection.DEBIT, new BigDecimal("800.00")),
+                null, null, null, null, null, "h2", false
+        );
+        var r3Gap = new StatementImportServiceImpl.PreparedRow(
+                new StatementParserService.RawParsedRow(3, LocalDate.of(2026, 11, 3), "Row 3", new BigDecimal("100.00"), TransactionDirection.DEBIT, new BigDecimal("650.00")),
+                null, null, null, null, null, "h3", false
+        );
+
+        var ok = StatementImportServiceImpl.reconcileBalances(List.of(r1, r2));
+        assertThat(ok.available()).isTrue();
+        assertThat(ok.mismatchCount()).isZero();
+
+        var bad = StatementImportServiceImpl.reconcileBalances(List.of(r1, r2, r3Gap));
+        assertThat(bad.available()).isTrue();
+        assertThat(bad.mismatchCount()).isEqualTo(1);
+        assertThat(bad.expectedByIndex().get(2)).isEqualByComparingTo(new BigDecimal("700.00"));
+    }
 }

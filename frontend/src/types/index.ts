@@ -6,6 +6,18 @@ export type TransactionDirection = 'DEBIT' | 'CREDIT';
 
 export type RuleMatchType = 'EXACT_VPA' | 'VPA_CONTAINS' | 'KEYWORD_CONTAINS' | 'REGEX';
 
+export type RuleField = 'ANY_TEXT' | 'PAYEE_VPA' | 'PAYEE_NAME' | 'USER_NOTES' | 'RAW_DESCRIPTION';
+
+export type RuleOperator = 'CONTAINS' | 'EQUALS' | 'STARTS_WITH' | 'NOT_CONTAINS' | 'REGEX';
+
+export type RuleConditionLogic = 'ALL' | 'ANY';
+
+export interface RuleCondition {
+  field: RuleField;
+  operator: RuleOperator;
+  value: string;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -63,18 +75,58 @@ export interface Transaction {
   category?: Category;
   userNotes?: string;
   isCategorized: boolean;
+  personalShareAmount?: number | null;
+  reimbursedAmount?: number;
+  effectiveAmount?: number;
+  isReimbursement?: boolean;
+  reimbursesTransactionId?: string | null;
+  reimbursesPayeeName?: string | null;
+  reimbursesTransactionDate?: string | null;
+  reimbursesAmount?: number | null;
   dedupeHash: string;
   createdAt: string;
 }
 
 export interface CategorizationRule {
   id: string;
+  ruleName?: string | null;
   priority: number;
   matchType: RuleMatchType;
   matchPattern: string;
+  accountId?: string | null;
+  accountName?: string | null;
+  direction?: TransactionDirection | null;
+  paymentMode?: PaymentMode | null;
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  conditionLogic?: RuleConditionLogic;
+  conditions?: RuleCondition[];
   targetCategory: Category;
-  payeeLabel?: string;
+  payeeLabel?: string | null;
+  markAsReimbursement?: boolean;
   isActive: boolean;
+}
+
+export interface RulePreviewResponse {
+  totalMatches: number;
+  uncategorizedMatches: number;
+  sampleTransactions: Transaction[];
+}
+
+export interface ImportBatch {
+  id: string;
+  accountId: string;
+  accountName: string;
+  bankName: string;
+  accountNumberLast4: string;
+  fileName: string;
+  totalRows: number;
+  importedRows: number;
+  duplicateRows: number;
+  activeTransactionCount: number;
+  startDate?: string | null;
+  endDate?: string | null;
+  importedAt: string;
 }
 
 export interface ImportPreviewRow {
@@ -92,12 +144,16 @@ export interface ImportPreviewRow {
   balanceAfter?: number;
   dedupeHash: string;
   isDuplicate: boolean;
+  balanceMismatch?: boolean;
+  expectedBalance?: number | null;
 }
 
 export interface ImportPreviewResponse {
   totalRowsDetected: number;
   newRowsCount: number;
   duplicateRowsCount: number;
+  balanceCheckAvailable?: boolean;
+  balanceMismatchCount?: number;
   previewRows: ImportPreviewRow[];
 }
 
@@ -121,11 +177,18 @@ export interface CategoryBreakdown {
   subcategories: SubcategoryBreakdown[];
 }
 
+export interface CumulativeDayStat {
+  day: number;
+  currentCumulative: number | null;
+  previousCumulative: number | null;
+}
+
 export interface CalendarDayStat {
   day: number;
   date: string;
   amount: number;
   transactionCount: number;
+  hasCoverage?: boolean;
 }
 
 export interface WeekdayStat {
@@ -151,9 +214,33 @@ export interface RepeatHabitStat {
   totalAmount: number;
 }
 
+export interface ModeBreakdownStat {
+  paymentMode: PaymentMode;
+  totalAmount: number;
+  transactionCount: number;
+  percentage: number;
+}
+
+export interface AccountBreakdownStat {
+  accountId: string;
+  accountName: string;
+  bankName: string;
+  totalSpent: number;
+  transactionCount: number;
+}
+
+export interface TopPayeeStat {
+  payeeName: string;
+  totalAmount: number;
+  transactionCount: number;
+}
+
 export interface PersonalInsights {
   month: string;
   totalSpent: number;
+  grossSpent: number;
+  reimbursedTotal: number;
+  pendingSplitTotal?: number;
   dailyAverage: number;
   deltaVsLastMonth: number | null;
   activeDaysCount: number;
@@ -163,9 +250,18 @@ export interface PersonalInsights {
   microSpendTotal: number;
   weekendAvgDaily: number;
   weekdayAvgDaily: number;
+  uncategorizedCount: number;
+  investmentsCategoryId?: string | null;
+  investedOut: number;
+  investmentWithdrawn: number;
+  netInvested: number;
   categoryBreakdown: CategoryBreakdown[];
+  cumulativeSeries: CumulativeDayStat[];
   calendarDays: CalendarDayStat[];
   weekdayStats: WeekdayStat[];
   ticketTiers: TicketTierStat[];
   repeatHabits: RepeatHabitStat[];
+  modeBreakdown: ModeBreakdownStat[];
+  accountBreakdown: AccountBreakdownStat[];
+  topPayees: TopPayeeStat[];
 }

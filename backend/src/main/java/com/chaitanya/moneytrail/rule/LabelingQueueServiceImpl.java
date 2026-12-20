@@ -111,9 +111,9 @@ public class LabelingQueueServiceImpl implements LabelingQueueService {
                     .isActive(true)
                     .build();
 
-            // createRule already calls applyRuleRetroactively(saved.getId())
+            // createRule already evaluates and applies the newly created rule retroactively
             ruleEngineService.createRule(ruleReq);
-            return ruleEngineService.applyAllRulesRetroactively();
+            return 1;
         }
 
         // One-off labeling without creating a persistent rule

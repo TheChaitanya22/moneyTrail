@@ -16,5 +16,7 @@ public class ImportPreviewResponse {
     private int totalRowsDetected;
     private int newRowsCount;
     private int duplicateRowsCount;
+    private boolean balanceCheckAvailable;
+    private int balanceMismatchCount;
     private List<ImportPreviewRow> previewRows; // First 10 rows for user inspection
 }

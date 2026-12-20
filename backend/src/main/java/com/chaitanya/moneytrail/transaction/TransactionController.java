@@ -29,6 +29,7 @@ public class TransactionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) UUID accountId,
             @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) UUID importBatchId,
             @RequestParam(required = false) TransactionDirection direction,
             @RequestParam(required = false) PaymentMode paymentMode,
             @RequestParam(required = false) String search,
@@ -40,6 +41,7 @@ public class TransactionController {
                 .endDate(endDate)
                 .accountId(accountId)
                 .categoryId(categoryId)
+                .importBatchId(importBatchId)
                 .direction(direction)
                 .paymentMode(paymentMode)
                 .searchQuery(search)

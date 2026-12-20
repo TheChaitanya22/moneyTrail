@@ -25,6 +25,10 @@ public class TransactionSpecification {
                 predicates.add(cb.equal(root.get("account").get("id"), filter.getAccountId()));
             }
 
+            if (filter.getImportBatchId() != null) {
+                predicates.add(cb.equal(root.get("importBatch").get("id"), filter.getImportBatchId()));
+            }
+
             if (filter.getCategoryId() != null) {
                 var catJoin = root.join("category", JoinType.LEFT);
                 predicates.add(cb.or(

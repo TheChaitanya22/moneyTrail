@@ -1,5 +1,7 @@
 package com.chaitanya.moneytrail.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,14 +14,16 @@ import java.util.Map;
 
 /**
  * Normalizes backend errors into consistent JSON {"message": "..."} payloads
- * consumed cleanly by the frontend apiFetch client.
+ * consumed cleanly by the frontend apiFetch client without leaking internal details.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
-        String msg = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        String msg = ex.getReason() != null ? ex.getReason() : "Request could not be completed";
         return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", msg));
     }
 
@@ -46,9 +50,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGeneric(Exception ex) {
-        String msg = ex.getMessage() != null && !ex.getMessage().isBlank()
-                ? ex.getMessage()
-                : "Unexpected server error while processing request";
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", msg));
+        log.error("Unhandled server error", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("message", "Unexpected server error while processing request. Check server logs for details."));
     }
 }

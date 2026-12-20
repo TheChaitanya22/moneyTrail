@@ -45,4 +45,15 @@ public class StatementImportController {
         AccountMappingRequest mapping = objectMapper.readValue(mappingJson, AccountMappingRequest.class);
         return ResponseEntity.ok(statementImportService.confirmImport(accountId, file, mapping));
     }
+
+    @GetMapping("/batches")
+    public ResponseEntity<List<ImportBatchResponse>> getImportBatches(
+            @RequestParam(required = false) UUID accountId) {
+        return ResponseEntity.ok(statementImportService.getImportBatches(accountId));
+    }
+
+    @DeleteMapping("/batches/{batchId}")
+    public ResponseEntity<UndoBatchResponse> undoImportBatch(@PathVariable UUID batchId) {
+        return ResponseEntity.ok(statementImportService.undoImportBatch(batchId));
+    }
 }

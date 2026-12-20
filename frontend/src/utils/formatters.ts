@@ -16,15 +16,22 @@ export function formatINR(amount: number | string | null | undefined): string {
 }
 
 /**
- * Formats an ISO date string (YYYY-MM-DD) into display format (e.g. 15 Oct 2026)
+ * Formats an ISO date string (YYYY-MM-DD or timestamp) safely in local calendar time (e.g. 15 Oct 2026)
  */
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '';
-  const date = new Date(dateStr);
+  const isoDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  const date = isoDateOnly
+    ? new Date(Number(isoDateOnly[1]), Number(isoDateOnly[2]) - 1, Number(isoDateOnly[3]))
+    : new Date(dateStr);
+
+  if (isNaN(date.getTime())) {
+    return dateStr;
+  }
+
   return date.toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   });
 }
-

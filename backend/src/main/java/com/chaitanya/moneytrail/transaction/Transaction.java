@@ -88,6 +88,17 @@ public class Transaction {
     @Column(name = "is_categorized", nullable = false)
     private boolean isCategorized = false;
 
+    @Column(name = "personal_share_amount", precision = 14, scale = 2)
+    private BigDecimal personalShareAmount;
+
+    @Builder.Default
+    @Column(name = "is_reimbursement", nullable = false)
+    private boolean isReimbursement = false;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reimburses_transaction_id")
+    private Transaction reimbursesTransaction;
+
     @NotNull(message = "Deduplication hash is required")
     @Column(name = "dedupe_hash", nullable = false, unique = true, length = 64)
     private String dedupeHash;

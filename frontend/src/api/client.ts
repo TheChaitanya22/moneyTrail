@@ -1,8 +1,29 @@
+import { handleMockRequest } from './mockData';
+
 const BASE_URL = '/api/v1';
 
+// Set to false when connecting to the real Spring Boot backend by default.
+export const DEFAULT_DEMO_MODE = true;
+
+export function isDemoModeEnabled(): boolean {
+  const stored = localStorage.getItem('mt_demo_mode');
+  if (stored === null) return DEFAULT_DEMO_MODE;
+  return stored === 'true';
+}
+
+export function setDemoModeEnabled(enabled: boolean): void {
+  localStorage.setItem('mt_demo_mode', String(enabled));
+}
+
 export async function apiFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-  
+  const normalized = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+
+  if (isDemoModeEnabled()) {
+    return handleMockRequest<T>(normalized, options);
+  }
+
+  const url = `${BASE_URL}${normalized}`;
+
   const headers = new Headers(options?.headers || {});
   if (!(options?.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -26,11 +47,9 @@ export async function apiFetch<T>(endpoint: string, options?: RequestInit): Prom
     throw new Error(errorMessage);
   }
 
-  // Handle empty responses (e.g. 204 No Content)
   if (response.status === 204) {
     return {} as T;
   }
 
   return response.json();
 }
-

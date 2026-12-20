@@ -34,4 +34,8 @@ public class ImportPreviewRow {
     // Deduplication check result
     private String dedupeHash;
     private boolean isDuplicate;
+
+    // Running-balance reconciliation result (when Balance column is present)
+    private boolean balanceMismatch;
+    private BigDecimal expectedBalance;
 }

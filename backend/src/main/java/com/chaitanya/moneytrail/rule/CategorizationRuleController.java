@@ -41,9 +41,23 @@ public class CategorizationRuleController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/preview")
+    public ResponseEntity<RulePreviewResponse> previewRule(@RequestBody CategorizationRuleRequest request) {
+        return ResponseEntity.ok(ruleEngineService.previewRule(request));
+    }
+
+    @PostMapping("/{id}/apply")
+    public ResponseEntity<Map<String, Object>> applySingleRule(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean includeCategorized) {
+        int updated = ruleEngineService.applyRuleRetroactively(id, includeCategorized);
+        return ResponseEntity.ok(Map.of("updatedCount", updated, "message", "Applied rule to " + updated + " transactions."));
+    }
+
     @PostMapping("/apply-retroactive")
-    public ResponseEntity<Map<String, Object>> applyRulesRetroactive() {
-        int updated = ruleEngineService.applyAllRulesRetroactively();
+    public ResponseEntity<Map<String, Object>> applyRulesRetroactive(
+            @RequestParam(defaultValue = "false") boolean includeCategorized) {
+        int updated = ruleEngineService.applyAllRulesRetroactively(includeCategorized);
         return ResponseEntity.ok(Map.of("updatedCount", updated, "message", "Successfully categorized " + updated + " past transactions."));
     }
 }

@@ -1,57 +1,60 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   MoneyTrail Dual-Theme Design System
-   Light: "Paper & Ink" (Warm editorial stone & crisp white sheets)
-   Dark:  "Quiet Obsidian" (Matte charcoal & whisper-thin borders)
+   MoneyTrail 2027 Craft Design System
+   Light: "Paper & Ink" (Layered editorial paper, tactile elevation)
+   Dark:  "Quiet Obsidian" (Matte charcoal, 1px top-light, subtle depth)
    ============================================================================ */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --mt-bg: #FAF9F6;
-  --mt-sidebar: #F4F2EC;
+  --mt-bg: #F8F7F3;
+  --mt-sidebar: #F2F0EA;
   --mt-surface: #FFFFFF;
-  --mt-surface-soft: #F7F5F0;
-  --mt-surface-hover: #F2EFE9;
-  --mt-border: #E6E3DC;
-  --mt-border-strong: #D3CFC5;
-  --mt-grid: #EFECE6;
+  --mt-surface-soft: #F5F3EE;
+  --mt-surface-hover: #EFECE5;
+  --mt-border: rgba(24, 24, 27, 0.09);
+  --mt-border-strong: rgba(24, 24, 27, 0.18);
+  --mt-grid: rgba(24, 24, 27, 0.06);
   --mt-text: #18181B;
-  --mt-muted: #6E6D68;
+  --mt-muted: #6C6B66;
   --mt-accent: #18181B;
   --mt-accent-fg: #FFFFFF;
   --mt-good: #15803D;
-  --mt-good-soft: #ECFDF5;
+  --mt-good-soft: rgba(21, 128, 61, 0.09);
   --mt-warn: #B91C1C;
-  --mt-warn-soft: #FEF2F2;
+  --mt-warn-soft: rgba(185, 28, 28, 0.08);
   --mt-amber: #B45309;
-  --mt-amber-soft: #FEF3C7;
+  --mt-amber-soft: rgba(180, 83, 9, 0.10);
   --mt-blue: #1D4ED8;
-  --mt-blue-soft: #EFF6FF;
+  --mt-blue-soft: rgba(29, 78, 216, 0.08);
   --mt-cal-zero: #DCFCE7;
-  --mt-cal-zero-border: #16A34A;
-  --mt-cal-low: #EEECE6;
-  --mt-cal-mid: #A8A29E;
+  --mt-cal-zero-border: rgba(22, 163, 74, 0.45);
+  --mt-cal-low: #ECEAE3;
+  --mt-cal-mid: #9C968E;
   --mt-cal-high: #18181B;
   --mt-cal-high-fg: #FFFFFF;
+  --mt-shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.06);
+  --mt-shadow-float: 0 12px 32px -8px rgba(24, 24, 27, 0.14);
+  --mt-ambient: radial-gradient(900px 260px at 30% -40px, rgba(22, 101, 52, 0.045), transparent 70%);
   --mt-heading-font: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --mt-bg: #0C0D0F;
-  --mt-sidebar: #101215;
-  --mt-surface: #14161A;
-  --mt-surface-soft: #191C21;
-  --mt-surface-hover: #1E2228;
-  --mt-border: rgba(255, 255, 255, 0.08);
+  --mt-bg: #0A0B0D;
+  --mt-sidebar: #0E1013;
+  --mt-surface: #13151A;
+  --mt-surface-soft: #181B21;
+  --mt-surface-hover: #1E222A;
+  --mt-border: rgba(255, 255, 255, 0.075);
   --mt-border-strong: rgba(255, 255, 255, 0.16);
   --mt-grid: rgba(255, 255, 255, 0.05);
   --mt-text: #F4F4F5;
   --mt-muted: #8B909A;
   --mt-accent: #F4F4F5;
-  --mt-accent-fg: #0C0D0F;
+  --mt-accent-fg: #0A0B0D;
   --mt-good: #34D399;
   --mt-good-soft: rgba(52, 211, 153, 0.12);
   --mt-warn: #F87171;
@@ -60,21 +63,44 @@
   --mt-amber-soft: rgba(245, 158, 11, 0.12);
   --mt-blue: #60A5FA;
   --mt-blue-soft: rgba(96, 165, 250, 0.12);
-  --mt-cal-zero: rgba(52, 211, 153, 0.14);
-  --mt-cal-zero-border: #34D399;
-  --mt-cal-low: #1F2329;
+  --mt-cal-zero: rgba(52, 211, 153, 0.13);
+  --mt-cal-zero-border: rgba(52, 211, 153, 0.45);
+  --mt-cal-low: #1D2027;
   --mt-cal-mid: #4B5260;
   --mt-cal-high: #E4E4E7;
-  --mt-cal-high-fg: #0C0D0F;
+  --mt-cal-high-fg: #0A0B0D;
+  --mt-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  --mt-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 40px -10px rgba(0, 0, 0, 0.8);
+  --mt-ambient: radial-gradient(900px 260px at 30% -40px, rgba(52, 211, 153, 0.055), transparent 70%);
   --mt-heading-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 body {
   margin: 0;
   background-color: var(--mt-bg);
+  background-image: var(--mt-ambient);
+  background-repeat: no-repeat;
   color: var(--mt-text);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.mt-card {
+  background-color: var(--mt-surface);
+  border: 1px solid var(--mt-border);
+  box-shadow: var(--mt-shadow-card);
+  transition: border-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+}
+
+.mt-card-interactive:hover {
+  border-color: var(--mt-border-strong);
+}
+
+.mt-press {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, border-color 140ms ease;
+}
+.mt-press:active:not(:disabled) {
+  transform: scale(0.975);
 }
 
 .font-heading {
